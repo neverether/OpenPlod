@@ -36,6 +36,12 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: Resume a download from a saved file
+        # Windows handles files open for appending differently, so a Linux run cannot catch this.
+        run: bun test src/sync/plaud-checkpoint.test.ts
       - name: Install BlueZ/D-Bus headers
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config

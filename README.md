@@ -96,6 +96,9 @@ bun run tauri build --no-bundle
 ./src-tauri/target/release/openplod
 ```
 
+On Windows, run the same commands; `bluez` and `dbus` are not needed. The app is
+`src-tauri\target\release\openplod.exe`.
+
 The app runs its own Bun service on port **3487** and a Rust `plaud-bridge`
 ([`btleplug`](https://github.com/deviceplug/btleplug)) for Bluetooth on every desktop platform.
 
@@ -251,10 +254,9 @@ Never attach device identities, private audio, or pairing QR codes.
 
 ## Maintenance
 
-This is a maintained fork of [RemiPelloux/OpenPlod](https://github.com/RemiPelloux/OpenPlod), created
-by [Remi Pelloux](https://github.com/RemiPelloux). It keeps the same app ID, so it opens an existing
-OpenPlod vault. Report problems with this fork [here](https://github.com/neverether/OpenPlod/issues),
-not upstream.
+This is a maintained fork of [Remi Pelloux's OpenPlod](https://github.com/RemiPelloux/OpenPlod). It
+keeps the same app ID, so it opens an existing OpenPlod vault. Report problems with this fork
+[here](https://github.com/neverether/OpenPlod/issues), not upstream.
 
 ## Credits and Licensing
 

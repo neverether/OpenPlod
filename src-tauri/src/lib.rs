@@ -98,7 +98,9 @@ fn start_service(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     .env("PORT", SERVICE_PORT.to_string())
     .env("DATABASE_URL", app_data_dir.join("openplod.db"))
     .env("OPENPLOD_LIBRARY_PATH", library_dir)
-    .env("OPENPLOD_PAIRING_TOKEN", &pairing_token);
+    .env("OPENPLOD_PAIRING_TOKEN", &pairing_token)
+    // Checked after the user's own WHISPER_MODELS_DIR, which this must not replace.
+    .env("OPENPLOD_DEFAULT_WHISPER_MODELS_DIR", app_data_dir.join("whisper-models"));
   // Every desktop platform speaks Bluetooth through the same bundled
   // `plaud-bridge` binary (CoreBluetooth, BlueZ or WinRT under one protocol).
   let command = match ble_bridge_path() {
@@ -117,6 +119,16 @@ fn start_service(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
       "OPENPLOD_SCAN_SCRIPT",
       app.path().resolve("resources/scan-plaud.swift", BaseDirectory::Resource)?,
     );
+  // Apps opened from Finder get a minimal PATH without Homebrew, where ffmpeg and
+  // ffprobe usually live. Add its Apple Silicon and Intel folders.
+  #[cfg(target_os = "macos")]
+  let command = command.env(
+    "PATH",
+    format!(
+      "{}:/opt/homebrew/bin:/usr/local/bin",
+      std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin:/usr/sbin:/sbin".into())
+    ),
+  );
   let (mut events, child) = command.spawn()?;
   tauri::async_runtime::spawn(async move {
     // Drain sidecar output without persisting potentially private request details.

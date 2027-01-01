@@ -19,7 +19,7 @@
 //!
 //! `<identifier>` may be a Bluetooth address (`AA:BB:CC:DD:EE:FF`) or the
 //! CoreBluetooth UUID used by the macOS identity file.  When it does not match
-//! an address seen during the scan the bridge falls back to the first
+//! a device seen during the scan the bridge falls back to the first
 //! recorder-like peripheral it can see, which keeps a single identity file
 //! portable across operating systems.
 
@@ -29,8 +29,8 @@ use std::time::{Duration, Instant};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use btleplug::api::{
-    Central, CentralState, CharPropFlags, Manager as _, Peripheral as _, PeripheralProperties,
-    ScanFilter, WriteType,
+    BDAddr, Central, CentralState, CharPropFlags, Manager as _, Peripheral as _,
+    PeripheralProperties, ScanFilter, WriteType,
 };
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures::stream::StreamExt;
@@ -117,10 +117,14 @@ fn normalize_identifier(value: &str) -> String {
         .to_ascii_lowercase()
 }
 
-fn matches_identifier(target: &str, id: &str, address: &str) -> bool {
-    !target.is_empty()
-        && (target == normalize_identifier(id)
-            || (target != "000000000000" && target == normalize_identifier(address)))
+/// The identifier `scan` reports and `connect` matches: the Bluetooth address, or the peripheral ID
+/// where the platform hides it. CoreBluetooth reports the same all-zero address for every device.
+fn preferred_identifier(address: BDAddr, peripheral_id: &str) -> String {
+    if address == BDAddr::default() {
+        peripheral_id.to_string()
+    } else {
+        address.to_string()
+    }
 }
 
 fn is_plaud(properties: &PeripheralProperties) -> bool {
@@ -133,7 +137,7 @@ fn is_plaud(properties: &PeripheralProperties) -> bool {
     named || advertised
 }
 
-/// Find a recorder, preferring an exact address match but falling back to the
+/// Find a recorder, preferring an exact identifier match but falling back to the
 /// first recorder-like peripheral so identities stay portable across platforms.
 async fn find_peripheral(
     adapter: &Adapter,
@@ -158,12 +162,8 @@ async fn find_peripheral(
             .await
             .map_err(|error| format!("Bluetooth scan failed: {error}"))?;
         for peripheral in peripherals {
-            if matches_identifier(
-                &target,
-                &peripheral.id().to_string(),
-                &peripheral.address().to_string(),
-            )
-            {
+            let seen = preferred_identifier(peripheral.address(), &peripheral.id().to_string());
+            if normalize_identifier(&seen) == target {
                 exact = Some(peripheral);
                 break 'outer;
             }
@@ -250,10 +250,8 @@ async fn run_scan() -> Result<(), String> {
             "detail": "No advertising Plaud found. Wake the device and keep it near this computer.",
         }),
         Some(peripheral) => {
-            #[cfg(target_os = "macos")]
-            let address = peripheral.id().to_string();
-            #[cfg(not(target_os = "macos"))]
-            let address = peripheral.address().to_string();
+            let identifier =
+                preferred_identifier(peripheral.address(), &peripheral.id().to_string());
             let properties = peripheral.properties().await.ok().flatten();
             let name = properties
                 .as_ref()
@@ -285,7 +283,7 @@ async fn run_scan() -> Result<(), String> {
             json!({
                 "detected": true,
                 "name": name,
-                "identifier": address,
+                "identifier": identifier,
                 "serial": serial,
                 "protocolVersion": protocol_version,
                 "rssi": rssi,

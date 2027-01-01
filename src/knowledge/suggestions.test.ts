@@ -37,7 +37,8 @@ test('recording suggestions are reviewable and never change the recording (KB-05
 
 test('recurring topics come from tags and shared words across recent recordings only', () => {
   addRecording(database, { text: 'The hiring pipeline for engineers is slow.', tags: ['Hiring'] });
-  addRecording(database, { text: 'We discussed the hiring pipeline again.', tags: ['hiring'] });
+  // Older, because the tag is shown as the newest recording spells it.
+  addRecording(database, { text: 'We discussed the hiring pipeline again.', recordedAt: new Date(Date.now() - 60_000).toISOString(), tags: ['hiring'] });
   addRecording(database, { text: 'Lunch menu and hiring.', recordedAt: '2020-01-01T00:00:00Z', tags: ['Hiring'] });
   const { topics, recordingCount } = service(provider('{}')).topics({ days: '30' });
   expect(recordingCount).toBe(2);

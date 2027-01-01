@@ -8,7 +8,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { db, sqlite } from '../db/client';
 import { PlaudAutoImport } from '../sync/plaud-auto-import';
-import { recordings, userSettings } from '../db/schema';
+import { recordings, transcripts, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { configuredSyncPath, fingerprintFile, importRecordingFile, incomingDirectory, safeFilename } from '../library/recording-library';
 import { queueRecordingProcessing } from '../library/processing';
@@ -23,6 +23,7 @@ import {
   PlaudCloudClient, PlaudCloudError, clearStoredCloudToken, parseWorkspaceToken, readStoredCloudToken,
   writeStoredCloudToken, type PlaudCloudRecording,
 } from '../sync/plaud-cloud';
+import { findCloudCopy, findDeviceCopy, type SavedPlaudRecording } from '../sync/plaud-same-recording';
 import {
   DEFAULT_PLAUD_DOMAIN, PLAUD_DOMAINS, clearStoredIdentity, deviceTypeForSerial,
   identityFilePath, isPlaudDomain, readStoredIdentity, writeStoredIdentity,
@@ -71,12 +72,13 @@ app.get('/device-recordings', async c => {
   c.header('Cache-Control', 'no-store');
   try {
     const result = await readDirectPlaudRecordings();
-    const saved = await db.select({ id: recordings.id, sourceId: recordings.sourceRecordingId, retention: recordings.retentionState })
+    const saved = await db.select({ id: recordings.id, sourceId: recordings.sourceRecordingId, retention: recordings.retentionState,
+      transport: recordings.sourceTransport, recordedAt: recordings.recordedAt })
       .from(recordings).where(eq(recordings.sourceProvider, 'plaud'));
     const bySource = new Map<string, typeof saved[number]>();
     for (const recording of saved) if (recording.sourceId && !bySource.has(recording.sourceId)) bySource.set(recording.sourceId, recording);
     return c.json({ success: true, data: result.sessions.map(session => {
-      const existing = bySource.get(`${result.serial}:${session.sessionId}`);
+      const existing = bySource.get(`${result.serial}:${session.sessionId}`) ?? findCloudCopy(saved, session.sessionId);
       return { ...session, recordingId: existing?.id ?? null, retentionState: existing?.retention ?? null };
     }), checkedAt: result.checkedAt });
   } catch (error) {
@@ -145,11 +147,15 @@ function cloudTitle(recording: PlaudCloudRecording): string {
   return /\.ogg$/i.test(cleaned) ? cleaned : `${cleaned}.ogg`;
 }
 
-/** Which cloud recordings are already in the library. */
-async function importedCloudRecordings(): Promise<Map<string, string>> {
-  const rows = await db.select({ sourceId: recordings.sourceRecordingId, id: recordings.id })
-    .from(recordings).where(eq(recordings.sourceProvider, 'plaud'));
-  return new Map(rows.filter(row => row.sourceId).map(row => [row.sourceId as string, row.id]));
+/** Plaud recordings already in the library, whichever way they arrived. */
+const savedPlaudRecordings = async (): Promise<SavedPlaudRecording[]> => db.select({
+  id: recordings.id, sourceId: recordings.sourceRecordingId, transport: recordings.sourceTransport, recordedAt: recordings.recordedAt,
+}).from(recordings).where(eq(recordings.sourceProvider, 'plaud'));
+
+/** Whether the current transcript was made or edited here, so Plaud's must not replace it. */
+async function hasLocalTranscript(recordingId: string): Promise<boolean> {
+  const [current] = await db.select({ versionId: transcripts.currentVersionId }).from(transcripts).where(eq(transcripts.recordingId, recordingId)).limit(1);
+  return current !== undefined && !current.versionId?.startsWith('plaud:');
 }
 
 const cloudSummary = (recording: PlaudCloudRecording, mapped: Map<string, string>) => ({
@@ -174,7 +180,12 @@ app.get('/cloud', async c => {
     const workspace = parseWorkspaceToken(token);
     const client = new PlaudCloudClient({ token });
     const found = await client.listRecordings({ includeTrash: true });
-    const mapped = await importedCloudRecordings();
+    const saved = await savedPlaudRecordings();
+    const mapped = new Map(saved.filter(row => row.sourceId).map(row => [row.sourceId as string, row.id]));
+    for (const recording of found) {
+      const copy = mapped.has(recording.id) ? undefined : findDeviceCopy(saved, recording);
+      if (copy) mapped.set(recording.id, copy.id);
+    }
     return c.json({ success: true, data: {
       linked: true,
       account: { userId: workspace.userId, workspaceId: workspace.workspaceId, region: workspace.region, expiresAt: workspace.expiresAt },
@@ -274,7 +285,7 @@ async function storeCloudTranscript(params: {
     // Plaud's own `is_trans` flag is unreliable: recordings it marks as
     // untranscribed can still return a full transcript, so ask every time.
     const transcript = await client.transcript(recording.id);
-    if (!transcript || transcript.segments.length === 0) return false;
+    if (!transcript || transcript.segments.length === 0 || await hasLocalTranscript(recordingId)) return false;
     const summary = transcript.summaryMarkdown
       ? { overview: transcript.summaryMarkdown, ...(transcript.summaryMeta ?? {}) }
       : null;
@@ -335,6 +346,20 @@ async function runCloudImport(params: {
     if (cloudImportCancelled) { job.state = 'cancelled'; return; }
     job.current = recording.filename;
     const title = cloudTitle(recording);
+    // Already fetched from the recorder over Bluetooth: keep that copy instead of adding a second one.
+    // An earlier cloud import of this recording goes first, as in the `/cloud` list.
+    const saved = await savedPlaudRecordings();
+    const copy = saved.some(row => row.sourceId === recording.id) ? undefined : findDeviceCopy(saved, recording);
+    if (copy) {
+      const transcribed = params.includeTranscripts && !recording.isTrash
+        && await storeCloudTranscript({ client, recording, recordingId: copy.id, job });
+      if (transcribed) await db.update(recordings).set({ status: 'complete' }).where(eq(recordings.id, copy.id)).run();
+      job.imported.push({ sourceId: recording.id, recordingId: copy.id, title, added: false });
+      job.receivedBytes += recording.sizeBytes;
+      job.completed += 1;
+      job.current = null;
+      continue;
+    }
     const stagePath = resolve(staging, `${crypto.randomUUID()}-${safeFilename(title)}`);
     let streamed = 0;
     try {

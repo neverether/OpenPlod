@@ -16,7 +16,7 @@ Default text models: Mistral `mistral-small-latest`, OpenAI `gpt-4.1-mini`, Anth
 
 OpenAI exposes `whisper-1`, `gpt-4o-transcribe`, and `gpt-4o-mini-transcribe`. Only `whisper-1` requests segment timestamps; text-only responses do not generate synthetic timings. AssemblyAI pins `universal-2` rather than accepting a provider-selected model chain. Capability controls describe implemented adapter support, not every capability a provider sells. Provider availability/model access can vary by account.
 
-Whisper.cpp needs `WHISPER_BIN` (default `/opt/homebrew/bin/whisper-cli`) and a multilingual `ggml-base.bin`, `ggml-small.bin`, or `ggml-medium.bin` in `WHISPER_MODELS_DIR` (default `~/clawd/models/whisper`). English-only `.en` model substitution and automatic downloads were removed. Audio conversion uses ffmpeg, with macOS afconvert as a fallback. Local model provisioning/integrity verification is still manual.
+Whisper.cpp needs `WHISPER_BIN` (default `/opt/homebrew/bin/whisper-cli`) and a multilingual `ggml-base.bin`, `ggml-small.bin`, `ggml-medium.bin`, `ggml-large-v3-turbo.bin`, or `ggml-large-v3.bin`. OpenPlod uses the first of these folders that holds the selected model: `WHISPER_MODELS_DIR` if you set it; for the desktop app, a `whisper-models` folder that you create inside [its data folder](backup-and-restore.md#restore); then the earlier default `~/clawd/models/whisper`. English-only `.en` model substitution and automatic downloads were removed. Audio conversion uses ffmpeg, with macOS afconvert as a fallback. Local model provisioning/integrity verification is still manual. Each Whisper.cpp run is stopped after ten minutes, so for long recordings with a large model turn on **Split recordings longer than** (see [Long Audio](#long-audio)). If a ten-minute part still times out, use a smaller model.
 
 Existing Mistral key settings are preserved. Historical documents retain their recorded provider. The old summary-only `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` variables are no longer used; select a supported provider explicitly, or use the restricted custom endpoint below.
 
@@ -26,7 +26,7 @@ The speech capability registry (`GET /api/ai-settings`, `capabilities`) carries,
 
 | Provider | Models | Documented languages | Timestamps returned by this adapter |
 | --- | --- | --- | --- |
-| Whisper.cpp | `base`, `small`, `medium` | Whisper's documented list (57 ISO 639-1 codes) | Segment |
+| Whisper.cpp | `base`, `small`, `medium`, `large-v3-turbo`, `large-v3` | Whisper's documented list (57 ISO 639-1 codes) | Segment |
 | OpenAI | `whisper-1` | Whisper's documented list | Segment |
 | OpenAI | `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` | Whisper's documented list | None |
 | Mistral Voxtral | `voxtral-mini-latest` | `en`, `es`, `fr`, `pt`, `hi`, `de`, `nl`, `it` | Segment |

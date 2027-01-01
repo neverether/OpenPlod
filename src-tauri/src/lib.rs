@@ -96,7 +96,9 @@ fn start_service(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     .env("PORT", SERVICE_PORT.to_string())
     .env("DATABASE_URL", app_data_dir.join("openplod.db"))
     .env("OPENPLOD_LIBRARY_PATH", library_dir)
-    .env("OPENPLOD_PAIRING_TOKEN", &pairing_token);
+    .env("OPENPLOD_PAIRING_TOKEN", &pairing_token)
+    // Checked after the user's own WHISPER_MODELS_DIR, which this must not replace.
+    .env("OPENPLOD_DEFAULT_WHISPER_MODELS_DIR", app_data_dir.join("whisper-models"));
   // Every desktop platform speaks Bluetooth through the same bundled
   // `plaud-bridge` binary (CoreBluetooth, BlueZ or WinRT under one protocol).
   let command = match ble_bridge_path() {

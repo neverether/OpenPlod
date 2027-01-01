@@ -11,12 +11,15 @@ import { speechCapabilities } from '../ai/capabilities';
 
 const run = promisify(execFile);
 const binary = process.env.WHISPER_BIN || '/opt/homebrew/bin/whisper-cli';
-/** Earlier releases defaulted to this folder; it stays a fallback so existing installs keep working. */
-const LEGACY_MODELS_DIR = join(homedir(), 'clawd/models/whisper');
+const modelFolders = [
+  process.env.WHISPER_MODELS_DIR, // the user's choice
+  process.env.OPENPLOD_DEFAULT_WHISPER_MODELS_DIR, // set by the desktop app: `whisper-models` in its data folder
+  join(homedir(), 'clawd/models/whisper'), // the default of earlier releases, kept so existing installs work
+];
 
-/** First folder that holds `ggml-<model>.bin`: the configured one, then the legacy default. */
-export function resolveWhisperModel(model: string, configured = process.env.WHISPER_MODELS_DIR, exists: (path: string) => boolean = existsSync): string | null {
-  for (const directory of [configured, LEGACY_MODELS_DIR]) {
+/** Path of `ggml-<model>.bin` in the first folder that holds it, or null. */
+export function resolveWhisperModel(model: string, folders = modelFolders, exists: (path: string) => boolean = existsSync): string | null {
+  for (const directory of folders) {
     if (!directory) continue;
     const path = join(directory, `ggml-${model}.bin`);
     if (exists(path)) return path;
@@ -37,7 +40,7 @@ export class WhisperEngine implements TranscriptionEngine {
     const model = options.model || 'base';
     if (!(speechCapabilities.whisper.models as readonly string[]).includes(model)) return transcriptionFailure(this.name, 'Select a supported multilingual Whisper model.');
     const modelPath = resolveWhisperModel(model);
-    if (!modelPath) return transcriptionFailure(this.name, `Install ggml-${model}.bin in WHISPER_MODELS_DIR before transcription. No model or audio was downloaded.`);
+    if (!modelPath) return transcriptionFailure(this.name, `Put ggml-${model}.bin in the whisper-models folder of the OpenPlod data folder, or in WHISPER_MODELS_DIR. No model or audio was downloaded.`);
     const directory = await mkdtemp(join(tmpdir(), 'openplod-whisper-'));
     const signal = AbortSignal.any([AbortSignal.timeout(600000), ...(options.signal ? [options.signal] : [])]);
     try {

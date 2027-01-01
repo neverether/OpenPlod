@@ -65,8 +65,7 @@ export class PlaudPersonalIdentityProvisioner {
     if (claims.expiresAt && claims.expiresAt <= Date.now()) {
       throw new Error('Your Plaud session has expired. Sign in again.');
     }
-    const payload = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString('utf8')) as ObjectValue;
-    let host = typeof payload.region === 'string' ? REGIONS[payload.region] ?? 'https://api.plaud.ai' : 'https://api.plaud.ai';
+    let host = REGIONS[claims.region ?? ''] ?? 'https://api.plaud.ai';
 
     const post = async (path: string, body: ObjectValue): Promise<ObjectValue> => {
       let retries = 0, redirects = 0;

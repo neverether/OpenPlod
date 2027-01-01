@@ -868,7 +868,13 @@ export const api = {
     })
     while (true) {
       signal?.throwIfAborted()
-      const job = await fetchJSON<ApiEnvelope<{ state: string; error?: string; progress?: PlaudImportProgress; result?: { recording: { id: string } } }>>(`/plaud/device-import/${start.data.id}`, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) })
+      const timeout = AbortSignal.timeout(10000)
+      const job = await fetchJSON<ApiEnvelope<{ state: string; error?: string; progress?: PlaudImportProgress; result?: { recording: { id: string } } }>>(`/plaud/device-import/${start.data.id}`, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }).catch(failure => {
+        // Checking a long recording keeps the service busy past one poll; the import itself goes on.
+        if (timeout.aborted && !signal?.aborted) return null
+        throw failure
+      })
+      if (!job) continue
       if (job.data.progress) onProgress?.(job.data.progress)
       if (job.data.state === 'failed') throw new Error(plaudErrorMessage(job.data.error || 'Plaud import failed'))
       if (job.data.state === 'complete' && job.data.result) return job.data.result.recording.id

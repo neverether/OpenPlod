@@ -40,6 +40,8 @@ export interface PlaudAccessTokenClaims {
   clientId: string;
   /** Epoch milliseconds, or 0 when the token carries no expiry. */
   expiresAt: number;
+  /** AWS region of a personal account, e.g. `aws:eu-central-1`. */
+  region?: string;
 }
 
 /** The on-disk `plaud-device.json` shape the native bridge consumes. */
@@ -102,6 +104,7 @@ export function parseAccessToken(raw: string): PlaudAccessTokenClaims {
     userId: typeof payload.user_id === 'string' && payload.user_id ? payload.user_id : sub,
     clientId: typeof payload.client_id === 'string' ? payload.client_id : '',
     expiresAt: Number.isFinite(rawExpiry) && rawExpiry > 0 ? rawExpiry * 1000 : 0,
+    region: typeof payload.region === 'string' ? payload.region : undefined,
   };
 }
 
@@ -245,6 +248,7 @@ export async function provisionWithDeveloperCredentials(options: {
   auth?: PlaudDeviceAuth;
   credentials?: Awaited<ReturnType<typeof readDeviceCredentials>>;
   provisioner?: PlaudIdentityProvisioner;
+  signal?: AbortSignal;
 }): Promise<ProvisionedIdentity> {
   const credentials = options.credentials ?? await readDeviceCredentials();
   const domain = options.domain ?? (isPlaudDomain(credentials.domain) ? credentials.domain : DEFAULT_PLAUD_DOMAIN);
@@ -254,5 +258,5 @@ export async function provisionWithDeveloperCredentials(options: {
   const auth = options.auth ?? new PlaudDeviceAuth();
   const session = await auth.session({ ...credentials, domain });
   const provisioner = options.provisioner ?? new PlaudIdentityProvisioner();
-  return provisioner.provision({ token: session.userAccessToken, serial: options.serial, identifier: options.identifier, domain });
+  return provisioner.provision({ token: session.userAccessToken, serial: options.serial, identifier: options.identifier, domain, signal: options.signal });
 }

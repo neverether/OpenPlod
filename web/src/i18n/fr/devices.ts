@@ -1,6 +1,6 @@
 /** French strings for the devices area, keyed by the English source string. */
 export const devices: Record<string, string> = {
-  "Not enough memory for this {size} MiB recording. Close other applications and retry. The original stays on Plaud.": "Mémoire insuffisante pour cet enregistrement de {size} Mio. Fermez des applications puis réessayez. L’original reste sur le Plaud.",
+  "This computer does not have enough memory to import this {size} MiB recording. The original stays on the Plaud.": "Cet ordinateur n’a pas assez de mémoire pour importer cet enregistrement de {size} Mio. L’original reste sur le Plaud.",
   "{tool} stopped progressing for {seconds} seconds. Downloaded audio is kept for retry.": "{tool} ne progresse plus depuis {seconds} secondes. L’audio reçu est conservé pour reprendre.",
   "{tool} failed (code {code}). Downloaded audio is kept for retry. Details: {details}": "Échec de {tool} (code {code}). L’audio reçu est conservé pour reprendre. Détails : {details}",
   "Plaud access was blocked (HTTP {status}, {step}). This does not mean your session is invalid.": "Accès Plaud bloqué (HTTP {status}, {step}). Cela ne signifie pas que votre session est invalide.",
@@ -52,28 +52,10 @@ export const devices: Record<string, string> = {
   'Resuming from {size} MiB already received.': 'Reprise à partir des {size} Mio déjà reçus.',
   'Original recording stays on your Plaud.': 'L’enregistrement original reste sur votre Plaud.',
 
-  'OpenPlod browser extension not detected. Install or enable it in your default browser, then retry.': 'Extension OpenPlod non détectée. Installez-la ou activez-la dans votre navigateur par défaut, puis réessayez.',
-  'Browser sign-in timed out. Check the OpenPlod extension is installed and enabled in this browser, then retry.': 'Délai de connexion dépassé. Vérifiez que l’extension OpenPlod est installée et active dans ce navigateur, puis réessayez.',
-  'Cannot start the local browser connection.': 'Impossible de démarrer la connexion locale au navigateur. Vérifiez qu’une autre connexion OpenPlod n’est pas déjà en cours.',
-  'Browser connection failed. Please retry.': 'La connexion au navigateur a échoué. Réessayez.',
-  'Sign-in cancelled.': 'Connexion annulée.',
-
-  'Default browser (automatic return)': 'Navigateur par défaut (retour automatique)',
-  'Manual token (advanced)': 'Jeton manuel (avancé)',
   'Connect your Plaud account. Authorization and Bluetooth verification then run automatically.': 'Connectez votre compte Plaud. L’autorisation et la vérification Bluetooth se lancent ensuite automatiquement.',
-  'Requires the OpenPlod extension in Brave or Chrome. Sign in normally, including with Google; OpenPlod resumes automatically after Plaud connects.': 'Nécessite l’extension OpenPlod dans Brave ou Chrome. Connectez-vous normalement, y compris avec Google ; OpenPlod reprend automatiquement après la connexion Plaud.',
-  'Complete Plaud sign-in in your browser, including Google verification if requested. OpenPlod is waiting for the automatic return. You can cancel here.': 'Terminez la connexion Plaud dans votre navigateur, avec la vérification Google si demandée. OpenPlod attend le retour automatique. Vous pouvez annuler ici.',
-
-  'Sign-in method': 'Méthode de connexion',
-  'Default browser': 'Navigateur par défaut',
-  'Integrated window (email sign-in)': 'Fenêtre intégrée (connexion par e-mail)',
-  'Sign in with my default browser': 'Se connecter dans mon navigateur par défaut',
-  'After signing in, paste your Plaud token below. Browser sign-in does not automatically authorize OpenPlod.': 'Après connexion, collez votre jeton Plaud ci-dessous. La connexion dans le navigateur n’autorise pas automatiquement OpenPlod.',
-  'Could not open the default browser. Try again.': 'Impossible d’ouvrir le navigateur par défaut. Réessayez.',
 
   'Reconnect Plaud account': 'Reconnecter le compte Plaud',
   "Connect my Plaud": "Connecter mon Plaud",
-  "Connect your Plaud account in the sign-in window. Authorization and Bluetooth verification then run automatically.": "Connectez-vous à votre compte dans la fenêtre Plaud. L’autorisation et la vérification Bluetooth se lancent ensuite automatiquement.",
   "Authorization keys are saved on this computer. Verify Bluetooth access to confirm the recorder is reachable.": "Les clés d’autorisation sont enregistrées sur cet ordinateur. Vérifiez l’accès Bluetooth pour confirmer que l’enregistreur est accessible.",
   "Verify Bluetooth access": "Vérifier l’accès Bluetooth",
   "Bluetooth access verified. Your recordings can now be listed.": "Accès Bluetooth vérifié. Vos enregistrements peuvent maintenant être listés.",
@@ -333,7 +315,6 @@ export const devices: Record<string, string> = {
   'Open recording': 'Ouvrir l’enregistrement',
   'Open recording {id}': 'Ouvrir l’enregistrement {id}',
   'Import recording {id}': 'Importer l’enregistrement {id}',
-  'Importing session {id}': 'Import de la session {id}',
   'Saved recordings': 'Enregistrements sauvegardés',
   'Stored in your desktop vault': 'Stockés dans le coffre de votre ordinateur',
   'Open saved recordings': 'Ouvrir les enregistrements sauvegardés',
@@ -386,7 +367,6 @@ export const devices: Record<string, string> = {
   'Choose another filter to see your recordings.': 'Choisissez un autre filtre pour voir vos enregistrements.',
   'Finish a recording on your Plaud, then refresh.': 'Terminez un enregistrement sur votre Plaud, puis actualisez.',
   'Importing {current} of {total}': 'Import {current} sur {total}',
-  'Completed recordings': 'Enregistrements terminés',
   '{count} selected / {size}': '{count} sélectionnés / {size}',
   'Originals kept on device': 'Originaux conservés sur l’appareil',
   'Stopping...': 'Arrêt...',

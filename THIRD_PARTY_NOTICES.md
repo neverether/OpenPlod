@@ -14,7 +14,8 @@ OpenPlod derives from [jddavenportOpen/openplaud](https://github.com/jddavenport
 
 `src/sync/plaud-personal-provision.ts` adapts the consumer endpoints, regional mapping and
 response-envelope format documented by [roopen219/plaude-archiver](https://github.com/roopen219/plaude-archiver),
-revision `e87f345`, specifically `PlaudAPI.swift`, `Crypto.swift` and `LoginWindow.swift`.
+revision `e87f345`, specifically `PlaudAPI.swift` and `Crypto.swift`. `src-tauri/src/plaud_login.rs`
+follows its `LoginWindow.swift` in reading the sign-in cookie.
 The shared response-envelope constant does not authorize account or device access; a private
 owner account cookie is still required. The reference's MIT notice follows:
 

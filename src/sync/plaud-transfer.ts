@@ -1,4 +1,4 @@
-import { freemem } from 'node:os';
+import { totalmem } from 'node:os';
 import { buildDownloadRequest, buildHandshake, buildSessionRequest, parseSessionPage, type PlaudSessionEntry } from './plaud-protocol';
 
 export interface PlaudPackets {
@@ -27,14 +27,15 @@ export class PlaudSessionPages {
   }
 }
 
-// The decoder and resume path still use whole-file buffers. Reserve headroom for
-// those buffers instead of imposing a small recording-size limit.
-export function checkPlaudDownloadSize(size: number, availableMemory = freemem()) {
+// The decoder and resume path still use whole-file buffers, so the computer must be able to
+// hold them. Compare with installed memory: free memory on macOS leaves out reclaimable cache
+// and is often under 256 MiB, which would refuse even short recordings.
+export function checkPlaudDownloadSize(size: number, installedMemory = totalmem()) {
   if (!Number.isSafeInteger(size) || size <= 0 || size > 0xffffffff) {
     throw new Error('Invalid Plaud recording size');
   }
-  if (size * 6 + 256 * 1024 * 1024 > availableMemory) {
-    throw new Error(`Not enough available memory to import this ${Math.ceil(size / 1048576)} MiB recording. Close other applications and retry; the original stays on the Plaud.`);
+  if (size * 6 + 256 * 1024 * 1024 > installedMemory) {
+    throw new Error(`This computer does not have enough memory to import this ${Math.ceil(size / 1048576)} MiB recording. The original stays on the Plaud.`);
   }
 }
 

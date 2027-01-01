@@ -203,3 +203,18 @@ test('partner cancellation aborts the request and prevents serial signing', asyn
   expect(aborted).toBe(true);
   expect(calls).toBe(1);
 });
+
+test('cancelling during developer sign-in never requests recorder keys', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  await expect(provisionWithDeveloperCredentials({
+    serial: SERIAL, identifier: MAC, signal: controller.signal,
+    credentials: { clientId: 'id', clientSecret: 'secret', userId: 'owner', domain: 'platform-us.plaud.ai' },
+    auth: { session: async () => {
+      controller.abort(new Error('cancelled by test'));
+      return { userAccessToken: token({ sub: BINDING_TOKEN }), expiresAt: Date.now() + 60_000, domain: 'platform-us.plaud.ai' };
+    } } as never,
+    provisioner: new PlaudIdentityProvisioner(async () => { calls++; return jsonResponse(500, {}); }),
+  })).rejects.toThrow('cancelled by test');
+  expect(calls).toBe(0);
+});

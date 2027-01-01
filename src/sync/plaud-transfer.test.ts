@@ -1,7 +1,7 @@
 import { expect, test, spyOn, beforeEach, afterEach } from 'bun:test';
 import * as os from 'node:os';
 let memory: ReturnType<typeof spyOn>;
-beforeEach(() => { memory = spyOn(os, 'freemem').mockReturnValue(1024 ** 3); });
+beforeEach(() => { memory = spyOn(os, 'totalmem').mockReturnValue(1024 ** 3); });
 afterEach(() => { memory.mockRestore(); });
 import { checkPlaudDownloadSize, PlaudDownload, PlaudSessionPages, listPlaudSessions, recordingHandshake } from './plaud-transfer';
 import { downloadPlaudSession } from './plaud-transfer';
@@ -89,7 +89,7 @@ test('recording handshake rejects access denial and implements serial-driven sec
 });
 
 
-test('large recordings use memory admission instead of a 64 MiB cap', () => {
+test('large recordings are limited by installed memory instead of a 64 MiB cap', () => {
   const size = 65 * 1024 * 1024;
   expect(() => checkPlaudDownloadSize(size, 1024 ** 3)).not.toThrow();
   expect(() => checkPlaudDownloadSize(size, 128 * 1024 * 1024)).toThrow('memory');

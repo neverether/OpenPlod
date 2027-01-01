@@ -25,8 +25,8 @@ jobs:
       - run: bun run build
 
   bridge:
-    # The Bluetooth bridge is the one component that must compile per platform,
-    # so it is built on each of them rather than only on the release machine.
+    # The Bluetooth code differs per platform. It has its own job so that its
+    # checks still run when the desktop app fails to build.
     name: Bluetooth bridge (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25

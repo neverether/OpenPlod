@@ -49,6 +49,8 @@ jobs:
         run: cargo build --release --manifest-path src-tauri/plaud-bridge/Cargo.toml
       - name: Lint
         run: cargo clippy --release --manifest-path src-tauri/plaud-bridge/Cargo.toml -- -D warnings
+      - name: Test
+        run: cargo test --release --manifest-path src-tauri/plaud-bridge/Cargo.toml
       - name: Host check runs and reports a backend
         # CI runners have no Bluetooth adapter; `doctor` must still exit 0 and
         # name the backend rather than crash. That is the contract the vault

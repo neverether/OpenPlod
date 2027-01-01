@@ -19,7 +19,7 @@
 //!
 //! `<identifier>` may be a Bluetooth address (`AA:BB:CC:DD:EE:FF`) or the
 //! CoreBluetooth UUID used by the macOS identity file.  When it does not match
-//! an address seen during the scan the bridge falls back to the first
+//! a device seen during the scan the bridge falls back to the first
 //! recorder-like peripheral it can see, which keeps a single identity file
 //! portable across operating systems.
 
@@ -29,8 +29,8 @@ use std::time::{Duration, Instant};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use btleplug::api::{
-    Central, CentralState, CharPropFlags, Manager as _, Peripheral as _, PeripheralProperties,
-    ScanFilter, WriteType,
+    BDAddr, Central, CentralState, CharPropFlags, Manager as _, Peripheral as _,
+    PeripheralProperties, ScanFilter, WriteType,
 };
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures::stream::StreamExt;
@@ -117,32 +117,14 @@ fn normalize_identifier(value: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// Placeholder all-zero addresses (such as `00:00:00:00:00:00` returned by CoreBluetooth on macOS
-/// for every peripheral) cannot identify a specific device.
-fn is_placeholder_identifier(normalized: &str) -> bool {
-    normalized.is_empty() || normalized.bytes().all(|byte| byte == b'0')
-}
-
-/// Prefer the hardware BLE address when non-zero; fall back to the platform peripheral ID
-/// (CoreBluetooth UUID on macOS) so scanned identifiers stay unique.
-fn preferred_identifier(address: &str, peripheral_id: &str) -> String {
-    if !is_placeholder_identifier(&normalize_identifier(address)) {
-        address.to_string()
-    } else {
+/// The identifier `scan` reports and `connect` matches: the Bluetooth address, or the peripheral ID
+/// where the platform hides it. CoreBluetooth reports the same all-zero address for every device.
+fn preferred_identifier(address: BDAddr, peripheral_id: &str) -> String {
+    if address == BDAddr::default() {
         peripheral_id.to_string()
+    } else {
+        address.to_string()
     }
-}
-
-fn matches_target_identifier(target: &str, address: &str, peripheral_id: &str) -> bool {
-    if is_placeholder_identifier(target) {
-        return false;
-    }
-    let norm_address = normalize_identifier(address);
-    if !is_placeholder_identifier(&norm_address) && norm_address == target {
-        return true;
-    }
-    let norm_id = normalize_identifier(peripheral_id);
-    !is_placeholder_identifier(&norm_id) && norm_id == target
 }
 
 fn is_plaud(properties: &PeripheralProperties) -> bool {
@@ -155,7 +137,7 @@ fn is_plaud(properties: &PeripheralProperties) -> bool {
     named || advertised
 }
 
-/// Find a recorder, preferring an exact address match but falling back to the
+/// Find a recorder, preferring an exact identifier match but falling back to the
 /// first recorder-like peripheral so identities stay portable across platforms.
 async fn find_peripheral(
     adapter: &Adapter,
@@ -180,11 +162,8 @@ async fn find_peripheral(
             .await
             .map_err(|error| format!("Bluetooth scan failed: {error}"))?;
         for peripheral in peripherals {
-            if matches_target_identifier(
-                &target,
-                &peripheral.address().to_string(),
-                &peripheral.id().to_string(),
-            ) {
+            let seen = preferred_identifier(peripheral.address(), &peripheral.id().to_string());
+            if normalize_identifier(&seen) == target {
                 exact = Some(peripheral);
                 break 'outer;
             }
@@ -271,10 +250,8 @@ async fn run_scan() -> Result<(), String> {
             "detail": "No advertising Plaud found. Wake the device and keep it near this computer.",
         }),
         Some(peripheral) => {
-            let address = preferred_identifier(
-                &peripheral.address().to_string(),
-                &peripheral.id().to_string(),
-            );
+            let identifier =
+                preferred_identifier(peripheral.address(), &peripheral.id().to_string());
             let properties = peripheral.properties().await.ok().flatten();
             let name = properties
                 .as_ref()
@@ -306,7 +283,7 @@ async fn run_scan() -> Result<(), String> {
             json!({
                 "detected": true,
                 "name": name,
-                "identifier": address,
+                "identifier": identifier,
                 "serial": serial,
                 "protocolVersion": protocol_version,
                 "rssi": rssi,
@@ -597,39 +574,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_zero_identifier_never_matches_unrelated_devices() {
-        let target = normalize_identifier("00:00:00:00:00:00");
-        assert!(is_placeholder_identifier(&target));
-        assert!(!matches_target_identifier(
-            &target,
-            "00:00:00:00:00:00",
-            "11111111-2222-3333-4444-555555555555",
-        ));
+    fn zero_address_falls_back_to_the_peripheral_id() {
+        let id = "a1b2c3d4-e5f6-4789-abcd-0123456789ef";
+        assert_eq!(preferred_identifier(BDAddr::default(), id), id);
     }
 
     #[test]
-    fn matches_macos_corebluetooth_uuid_when_address_is_zero() {
-        let target = normalize_identifier("A1B2C3D4-E5F6-4789-ABCD-0123456789EF");
-        assert!(matches_target_identifier(
-            &target,
-            "00:00:00:00:00:00",
-            "a1b2c3d4-e5f6-4789-abcd-0123456789ef",
-        ));
-        assert!(!matches_target_identifier(
-            &target,
-            "00:00:00:00:00:00",
-            "ffffffff-ffff-ffff-ffff-ffffffffffff",
-        ));
-    }
-
-    #[test]
-    fn preferred_identifier_falls_back_to_peripheral_id_on_zero_address() {
+    fn real_address_wins_over_the_peripheral_id() {
+        let address = BDAddr::from([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
         assert_eq!(
-            preferred_identifier("00:00:00:00:00:00", "a1b2c3d4-e5f6-4789-abcd-0123456789ef"),
-            "a1b2c3d4-e5f6-4789-abcd-0123456789ef"
-        );
-        assert_eq!(
-            preferred_identifier("AA:BB:CC:DD:EE:FF", "hci0/dev_AA_BB_CC_DD_EE_FF"),
+            preferred_identifier(address, "hci0/dev_AA_BB_CC_DD_EE_FF"),
             "AA:BB:CC:DD:EE:FF"
         );
     }

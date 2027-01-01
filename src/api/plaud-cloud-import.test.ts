@@ -26,14 +26,14 @@ afterEach(async () => {
 });
 
 /** A linked account holding one recording. */
-async function linkAccount(cloudId: string, start: number) {
+async function linkAccount(cloudId: string, start: number, recorder = serial) {
   process.env.OPENPLOD_LIBRARY_PATH = join(mkdtempSync(join(tmpdir(), 'openplod-cloud-import-')), 'recordings');
   await writeStoredCloudToken(token);
   const requested: string[] = [];
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input); requested.push(url);
     if (url.includes('/file/simple/web')) return Response.json({ status: 0, data_file_list: [
-      { id: cloudId, filename: 'Meeting', start_time: start * 1000 + 400, duration: 1000, serial_number: serial },
+      { id: cloudId, filename: 'Meeting', start_time: start * 1000 + 400, duration: 1000, serial_number: recorder },
     ] });
     if (url.includes('/file/temp-url/')) return Response.json({ status: 0, temp_url: 'https://audio.invalid/file' });
     if (url.includes('/ai/transsumm/')) return Response.json({ status: 1, data_result: [{ start_time: 0, end_time: 900, content: 'From Plaud', speaker: 'Speaker 1' }] });
@@ -75,6 +75,17 @@ test('a cloud import keeps the Bluetooth copy and adds the Plaud transcript it l
   expect(requested.some(url => url.includes('temp-url'))).toBe(false);
   expect(await transcriptOf(id)).toBe('From Plaud');
 });
+
+test.each([['ten seconds later', serial, 10], ['at the same time on another recorder', '8810000000000002', 0]] as const)(
+  'a cloud import adds a separate recording made %s', async (_case, recorder, later) => {
+    const start = 1_798_150_000 + later, cloudId = `f_separate_${later}`;
+    await linkAccount(cloudId, start, recorder);
+    const id = await saveDeviceCopy(1_798_150_000), job = await importAll();
+    created.push(...job.imported.map(item => item.recordingId));
+    expect(job).toMatchObject({ state: 'complete', imported: [{ added: true }] });
+    expect(await transcriptOf(job.imported[0]!.recordingId)).toBe('From Plaud');
+    expect(await transcriptOf(id)).toBeUndefined();
+  });
 
 test.each(['Bluetooth', 'cloud'])('a cloud import does not replace a transcript made here for a %s copy', async source => {
   const start = source === 'cloud' ? 1_798_200_000 : 1_798_250_000, cloudId = `f_local_transcript_${source}`;

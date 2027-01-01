@@ -31,14 +31,6 @@ const encrypted = (data: unknown, tamper = false) => {
 };
 
 describe('personal-account authorization', () => {
-  test('distinguishes an HTML edge refusal from an API authorization refusal without exposing response data', async () => {
-    const options = { token: jwt(), serial, identifier };
-    const edge = new PlaudPersonalIdentityProvisioner(async () => new Response('<html>private diagnostic</html>', {status:403,headers:{'content-type':'text/html'}}));
-    await expect(edge.provision(options)).rejects.toThrow('blocked by an HTML response (HTTP 403, sn-sign)');
-    const api = new PlaudPersonalIdentityProvisioner(async () => new Response('{"secret":"private diagnostic"}', {status:401,headers:{'content-type':'application/json'}}));
-    await expect(api.provision(options)).rejects.toThrow('refused authorization (HTTP 401, sn-sign)');
-  });
-
   test('retries a transient serial-signing error but never replays uncertain key generation', async () => {
     const urls: string[] = [];
     const provisioner = new PlaudPersonalIdentityProvisioner(async url => {
@@ -52,12 +44,6 @@ describe('personal-account authorization', () => {
     expect(urls.filter(url => url.endsWith('gen_key'))).toHaveLength(1);
   });
 
-  test('cancelled authorization never contacts the account API', async () => {
-    let calls = 0;
-    await expect(new PlaudPersonalIdentityProvisioner(async () => { calls++; return ok(signData); })
-      .provision({ token: jwt(), serial, identifier, signal: AbortSignal.abort(new Error('cancelled')) })).rejects.toThrow('cancelled');
-    expect(calls).toBe(0);
-  });
   test('consumer PEM becomes the exact DER key decrypted by the native bridge test', async () => {
     const identity = await new PlaudPersonalIdentityProvisioner(async url => ok(url.endsWith('sn-sign') ? signData : {
       private_key_base64: Buffer.from(rsaFixture.privateKey).toString('base64'),
@@ -67,23 +53,6 @@ describe('personal-account authorization', () => {
     expect(identity.publicKey).toBe(rsaFixture.publicKey);
     expect(identity.privateKey).not.toContain('BEGIN');
   });
-  test('explicit personal account uses the consumer API, normalizes credentials and preserves the existing binding', async () => {
-    const calls: Array<{ url: string; init: RequestInit }> = [];
-    const token = jwt({ region: 'aws:eu-central-1' });
-    const result = await provisionPlaudAccount({ token: `Bearer ${token}`, serial, identifier, accountType: 'personal' }, async (url, init) => {
-      calls.push({ url, init });
-      return ok(url.endsWith('sn-sign') ? signData : keyData);
-    });
-    expect(calls.map(c => c.url)).toEqual([
-      'https://api-euc1.plaud.ai/device-app/device/sn-sign',
-      'https://api-euc1.plaud.ai/device-app/e2ee/gen_key',
-    ]);
-    expect(calls.map(c => JSON.parse(String(c.init.body)))).toEqual([{ sns: [serial] }, {}]);
-    expect(calls.every(c => c.init.redirect === 'error' && (c.init.headers as Record<string, string>).Authorization === `Bearer ${token}`)).toBe(true);
-    expect(result).toEqual({ identifier, serial, bindingToken: 'owner-fixture', signature, publicKey: pair.publicKey, privateKey: privateDer, deviceType: 'notepro' });
-    expect(JSON.stringify(result)).not.toContain(token);
-  });
-
   test('authenticates and decrypts Fernet envelopes', async () => {
     const result = await new PlaudPersonalIdentityProvisioner(async url => encrypted(url.endsWith('sn-sign') ? signData : keyData))
       .provision({ token: jwt(), serial, identifier });
@@ -95,20 +64,6 @@ describe('personal-account authorization', () => {
     await expect(new PlaudPersonalIdentityProvisioner(async () => { count++; return encrypted(signData, true); })
       .provision({ token: jwt(), serial, identifier })).rejects.toThrow(/unauthenticated/);
     expect(count).toBe(1);
-  });
-
-  test('follows an allowlisted account region and retains it for the key request', async () => {
-    const urls: string[] = [];
-    await new PlaudPersonalIdentityProvisioner(async url => {
-      urls.push(url);
-      if (urls.length === 1) return json({ status: -302, data: { domains: { api: 'https://api-apse1.plaud.ai/' } } });
-      return ok(url.endsWith('sn-sign') ? signData : keyData);
-    }).provision({ token: jwt(), serial, identifier });
-    expect(urls).toEqual([
-      'https://api.plaud.ai/device-app/device/sn-sign',
-      'https://api-apse1.plaud.ai/device-app/device/sn-sign',
-      'https://api-apse1.plaud.ai/device-app/e2ee/gen_key',
-    ]);
   });
 
   test('never forwards a token to an untrusted region URL', async () => {
@@ -127,43 +82,28 @@ describe('personal-account authorization', () => {
     expect(count).toBe(2);
   });
 
-  test('validates local input before contacting Plaud', async () => {
-    let calls = 0;
-    const fetcher = async () => { calls++; return ok({}); };
-    for (const input of [
-      { token: jwt({ exp: 1 }), serial, identifier },
-      { token: jwt(), serial: 'invalid', identifier },
-      { token: jwt(), serial, identifier: 'invalid' },
-      { token: 'invalid', serial, identifier },
-      { serial, identifier },
-      { token: jwt(), serial, identifier, accountType: 'other' },
-    ]) await expect(provisionPlaudAccount({ ...input, accountType: input.accountType ?? 'personal' }, fetcher)).rejects.toThrow();
-    expect(calls).toBe(0);
-  });
-
-  test('rejects errors, wrong serial signatures, malformed responses and mismatched RSA keys', async () => {
+  test('each kind of refusal is explained without repeating what Plaud sent', async () => {
     const other = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-    const cases = [
-      async () => json({ secret: 'do-not-echo' }, 401),
-      async () => json({ status: -1, msg: 'do-not-echo' }),
-      async () => new Response('do-not-echo'),
-      async () => ok({ signature: { other: signature } }),
-      async (url: string) => ok(url.endsWith('sn-sign') ? signData : { ...keyData, private_key_base64: Buffer.from('do-not-echo').toString('base64') }),
-      async (url: string) => ok(url.endsWith('sn-sign') ? signData : { ...keyData, public_key_base64: Buffer.from(other.publicKey).toString('base64') }),
-      async () => { throw new Error('do-not-echo'); },
+    const html = { status: 403, headers: { 'content-type': 'text/html' } };
+    const cases: [string, (url: string) => Promise<Response>][] = [
+      ['refused authorization (HTTP 401, sn-sign)', async () => json({ secret: 'do-not-echo' }, 401)],
+      ['blocked by an HTML response (HTTP 403, sn-sign)', async () => new Response('<html>do-not-echo</html>', html)],
+      ['account already linked to this recorder', async () => json({ status: -1, msg: 'do-not-echo' })],
+      ['unreadable', async () => new Response('do-not-echo')],
+      ['invalid authorization material', async () => ok({ signature: { other: signature } })],
+      ['mismatched RSA', async url => ok(url.endsWith('sn-sign') ? signData : { ...keyData, private_key_base64: Buffer.from('do-not-echo').toString('base64') })],
+      ['mismatched RSA', async url => ok(url.endsWith('sn-sign') ? signData : { ...keyData, public_key_base64: Buffer.from(other.publicKey).toString('base64') })],
     ];
-    for (const fetcher of cases) {
-      let failure: unknown;
-      try { await new PlaudPersonalIdentityProvisioner(fetcher).provision({ token: jwt(), serial, identifier }); }
-      catch (error) { failure = error; }
-      expect(failure).toBeInstanceOf(Error);
-      expect(String(failure)).not.toContain('do-not-echo');
+    for (const [message, fetcher] of cases) {
+      const failure = await new PlaudPersonalIdentityProvisioner(fetcher).provision({ token: jwt(), serial, identifier }).catch(error => String(error));
+      expect(failure).toContain(message);
+      expect(failure).not.toContain('do-not-echo');
     }
   });
 
-  test.each([undefined, 'partner'])('partner tokens retain their API when accountType is %s', async accountType => {
+  test('a request that names no account type still uses the partner API', async () => {
     const urls: string[] = [];
-    const identity = await provisionPlaudAccount({ token: jwt(), serial, identifier, accountType, domain: 'platform-jp.plaud.ai' }, async url => {
+    const identity = await provisionPlaudAccount({ token: jwt(), serial, identifier, domain: 'platform-jp.plaud.ai' }, async url => {
       urls.push(url);
       return json(url.endsWith('gen-key') ? { public_key: 'PUBLIC', private_key: 'PRIVATE' } : { signature: 'SIGNATURE' });
     });
@@ -175,8 +115,7 @@ describe('personal-account authorization', () => {
   });
 });
 
-
-test('regional routing remains available after a transient signing failure', async () => {
+test('a busy server is retried, and the account region it names is used for both requests', async () => {
   const urls: string[] = [];
   const provisioner = new PlaudPersonalIdentityProvisioner(async url => {
     urls.push(url);

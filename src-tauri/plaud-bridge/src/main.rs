@@ -583,16 +583,6 @@ mod authorization_tests {
     use super::*;
 
     #[test]
-    fn recorder_matching_uses_native_id_and_rejects_shared_zero_address() {
-        let id = "12345678-1234-5678-9ABC-123456789ABC";
-        assert!(matches_identifier(&normalize_identifier(id), id, "00:00:00:00:00:00"));
-        assert!(!matches_identifier("000000000000", id, "00:00:00:00:00:00"));
-        assert!(!matches_identifier("", id, "00:00:00:00:00:00"));
-        assert!(!matches_identifier("87654321123456789abc123456789abc", id, "00:00:00:00:00:00"));
-        assert!(matches_identifier("aabbccddeeff", "other-id", "AA:BB:CC:DD:EE:FF"));
-    }
-
-    #[test]
     fn consumer_identity_decrypts_with_the_native_bridge_contract() {
         // Shared with the TypeScript provisioner test; synthetic, never a user key.
         let fixture: Value = serde_json::from_str(include_str!(

@@ -24,10 +24,23 @@ const identityPath = async () => {
   process.env.OPENPLOD_DEVICE_IDENTITY = join(directory, 'identity.json');
   return process.env.OPENPLOD_DEVICE_IDENTITY;
 };
-const request = () => app.request('/identity', {
+const request = async (operationId?: string) => app.request('/identity', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ token, serial, identifier, accountType: 'personal' }),
+  body: JSON.stringify({ token, serial, identifier, accountType: 'personal', operationId }),
 });
+const cancel = async (operationId: string) => app.request('/identity/cancel', { method: 'POST', body: JSON.stringify({ operationId }) });
+
+/** A Plaud server that answers only once `answer` is called. */
+function slowPlaud() {
+  let answer!: () => void, contacted!: () => void, calls = 0;
+  const answered = new Promise<void>(resolve => { answer = resolve; }), reached = new Promise<void>(resolve => { contacted = resolve; });
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    calls++; contacted(); await answered;
+    init.signal!.throwIfAborted();
+    return new Response('', { status: 401 });
+  }) as typeof fetch;
+  return { answer, reached, calls: () => calls };
+}
 
 describe('recorder identity API', () => {
   test('an aborted save preserves the previous identity and removes temporary keys', async () => {
@@ -62,6 +75,33 @@ describe('recorder identity API', () => {
     expect(await readFile(recording, 'utf8')).toBe('keep recording');
     expect(await readFile(staged).catch(() => null)).toBeNull();
   });
+
+  test('a cancel that arrives before its sign-in request stops it, and the next attempt goes through', async () => {
+    await identityPath();
+    const plaud = slowPlaud(); plaud.answer();
+    await cancel('early');
+    expect(await (await request('early')).json()).toMatchObject({ success: false, error: expect.stringContaining('cancelled') });
+    expect(plaud.calls()).toBe(0);
+    await request('retry');
+    expect(plaud.calls()).toBe(1);
+  });
+
+  test('a second sign-in is refused while one runs, and cancelling is confirmed only once that one has stopped', async () => {
+    const path = await identityPath(), plaud = slowPlaud();
+    const order: string[] = [];
+    const first = request('first').then(async response => { order.push('stopped'); return response.json(); });
+    await plaud.reached;
+    expect(await (await request('second')).json()).toMatchObject({ error: expect.stringContaining('already running') });
+    const cancelled = cancel('first').then(() => { order.push('confirmed'); });
+    await Bun.sleep(20);
+    expect(order).toEqual([]);
+    plaud.answer();
+    expect(await first).toMatchObject({ error: expect.stringContaining('cancelled') });
+    await cancelled;
+    expect(order.sort()).toEqual(['confirmed', 'stopped']);
+    expect(await readFile(path).catch(() => null)).toBeNull();
+  });
+
   test('legacy request without accountType or token still uses configured developer credentials', async () => {
     await identityPath();
     const names = ['PLAUD_CLIENT_ID', 'PLAUD_CLIENT_SECRET', 'PLAUD_USER_ID'] as const;
@@ -94,9 +134,9 @@ describe('recorder identity API', () => {
   test('personal-account routing saves a private identity, never the cookie or keys in the response', async () => {
     const path = await identityPath();
     const pair = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-    const urls: string[] = [];
-    globalThis.fetch = (async (url: string) => {
-      urls.push(url);
+    const urls: string[] = [], clients = new Set<string | null>();
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      urls.push(url); clients.add(new Headers(init.headers).get('user-agent'));
       return new Response(JSON.stringify({ status: 0, data: url.endsWith('sn-sign')
         ? { signature: { [serial]: Buffer.alloc(256, 1).toString('base64') } }
         : { public_key_base64: Buffer.from(pair.publicKey).toString('base64'), private_key_base64: Buffer.from(pair.privateKey).toString('base64') } }));
@@ -107,6 +147,7 @@ describe('recorder identity API', () => {
     const body = await response.json();
     expect(body.data).toEqual({ authorized: true, serial, identifier, deviceType: 'notepro' });
     expect(urls.every(url => url.startsWith('https://api.plaud.ai/device-app/'))).toBe(true);
+    expect([...clients]).toEqual(['OpenPlod']); // Plaud's firewall refuses the default one.
     const stored = await readFile(path, 'utf8');
     expect(JSON.parse(stored).privateKey).toBe(createPrivateKey(pair.privateKey).export({ type: 'pkcs1', format: 'der' }).toString('base64'));
     expect(stored).not.toContain(token);

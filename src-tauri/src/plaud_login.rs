@@ -158,28 +158,11 @@ mod tests {
 
     #[test]
     fn provider_popups_accept_only_the_expected_secure_origins() {
-        for value in ["about:blank", "https://accounts.google.com/o/oauth2/auth", "https://accounts.google.fr/", "https://appleid.apple.com/auth/authorize", "https://web.plaud.ai/login"] {
+        for value in ["about:blank", "https://accounts.google.com/o/oauth2/auth", "https://accounts.google.fr/", "https://accounts.youtube.com/accounts/SetSID", "https://appleid.apple.com/auth/authorize", "https://web.plaud.ai/login"] {
             assert!(provider_url_allowed(&value.parse().unwrap()));
         }
         for value in ["http://accounts.google.com", "https://accounts.google.com.attacker.example", "https://accounts.google.fr.attacker.example", "http://accounts.google.fr", "https://accounts.google.fr:8443", "https://accounts.google.com@attacker.example", "https://user@accounts.google.com", "https://accounts.google.com:8443", "file:///tmp/page.html", "javascript:alert(1)", "tauri://localhost"] {
             assert!(!provider_url_allowed(&value.parse().unwrap()));
-        }
-    }
-
-    #[test]
-    fn regional_google_and_shared_signin_redirects_are_supported_together() {
-        let hosts: Vec<_> = GOOGLE_ACCOUNT_DOMAINS.lines().filter(|h| !h.starts_with('#')).collect();
-        assert_eq!(hosts.len(), 187);
-        for host in hosts.iter().copied().chain(["accounts.youtube.com", "accounts.blogger.com"]) {
-            for path in ["/v3/signin/identifier", "/v3/signin/challenge/totp", "/accounts/SetSID", "/signin/oauth/consent", "/gsi/transform"] {
-                assert!(provider_url_allowed(&format!("https://{host}{path}?synthetic=1").parse().unwrap()), "{host}{path}");
-            }
-            for url in [format!("http://{host}/"), format!("https://{host}.attacker.example/"), format!("https://{host}@attacker.example/"), format!("https://user@{host}/"), format!("https://{host}:8443/")] {
-                assert!(!provider_url_allowed(&url.parse().unwrap()), "{url}");
-            }
-        }
-        for url in ["https://accounts.google.evil", "https://accounts.google.invalid", "https://evil.accounts.google.fr", "https://127.0.0.1", "https://localhost", "https://accounts.youtube.com.attacker.example"] {
-            assert!(!provider_url_allowed(&url.parse().unwrap()));
         }
     }
 

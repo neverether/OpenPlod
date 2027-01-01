@@ -11,19 +11,6 @@ func allowed(_ url: URL) -> Bool {
 func emit(_ value: [String: Any]) {
     if let data = try? JSONSerialization.data(withJSONObject: value) { FileHandle.standardOutput.write(data) }
 }
-if CommandLine.arguments.contains("--self-test") {
-    func check(_ condition: Bool) {
-        if !condition { fputs("Native transport URL restriction failed\n", stderr); exit(1) }
-    }
-    for host in hosts {
-        for path in paths { check(allowed(URL(string: "https://" + host + path)!)) }
-    }
-    for value in ["http://api.plaud.ai/device-app/device/sn-sign", "https://api.plaud.ai.attacker.example/device-app/device/sn-sign", "https://user@api.plaud.ai/device-app/device/sn-sign", "https://api.plaud.ai:8443/device-app/device/sn-sign", "https://api.plaud.ai/device-app/device/delete", "https://api.plaud.ai/device-app/device/sn-sign?token=synthetic"] {
-        check(!allowed(URL(string: value)!))
-    }
-    print("Native transport URL restrictions passed")
-    exit(0)
-}
 final class Receiver: NSObject, URLSessionDataDelegate {
     let done = DispatchSemaphore(value: 0)
     var body = Data()

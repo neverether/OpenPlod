@@ -17,15 +17,9 @@ const modelFolders = [
   join(homedir(), 'clawd/models/whisper'), // the default of earlier releases, kept so existing installs work
 ];
 
-/** Path of `ggml-<model>.bin` in the first folder that holds it, or null. */
-export function resolveWhisperModel(model: string, folders = modelFolders, exists: (path: string) => boolean = existsSync): string | null {
-  for (const directory of folders) {
-    if (!directory) continue;
-    const path = join(directory, `ggml-${model}.bin`);
-    if (exists(path)) return path;
-  }
-  return null;
-}
+/** Path of `ggml-<model>.bin` in the first folder that holds it. */
+const findModel = (model: string) => modelFolders.filter(Boolean)
+  .map(folder => join(folder!, `ggml-${model}.bin`)).find(path => existsSync(path));
 const resultSchema = z.object({ transcription: z.array(z.object({ text: z.string(), offsets: z.object({ from: z.number().nonnegative(), to: z.number().nonnegative() }) })) });
 /** whisper.cpp takes one initial prompt; vocabulary is appended to it so names are spelled as given. */
 export function whisperPrompt(options: TranscriptionOptions): string[] {
@@ -39,7 +33,7 @@ export class WhisperEngine implements TranscriptionEngine {
     if (!this.isAvailable()) return transcriptionFailure(this.name, 'Install whisper-cpp before local transcription.');
     const model = options.model || 'base';
     if (!(speechCapabilities.whisper.models as readonly string[]).includes(model)) return transcriptionFailure(this.name, 'Select a supported multilingual Whisper model.');
-    const modelPath = resolveWhisperModel(model);
+    const modelPath = findModel(model);
     if (!modelPath) return transcriptionFailure(this.name, `Put ggml-${model}.bin in the whisper-models folder of the OpenPlod data folder, or in WHISPER_MODELS_DIR. No model or audio was downloaded.`);
     const directory = await mkdtemp(join(tmpdir(), 'openplod-whisper-'));
     const signal = AbortSignal.any([AbortSignal.timeout(600000), ...(options.signal ? [options.signal] : [])]);

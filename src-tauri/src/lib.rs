@@ -115,6 +115,16 @@ fn start_service(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
       "OPENPLOD_SCAN_SCRIPT",
       app.path().resolve("resources/scan-plaud.swift", BaseDirectory::Resource)?,
     );
+  // Apps opened from Finder get a minimal PATH without Homebrew, where ffmpeg and
+  // ffprobe usually live. Add its Apple Silicon and Intel folders.
+  #[cfg(target_os = "macos")]
+  let command = command.env(
+    "PATH",
+    format!(
+      "{}:/opt/homebrew/bin:/usr/local/bin",
+      std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin:/usr/sbin:/sbin".into())
+    ),
+  );
   let (mut events, child) = command.spawn()?;
   tauri::async_runtime::spawn(async move {
     // Drain sidecar output without persisting potentially private request details.

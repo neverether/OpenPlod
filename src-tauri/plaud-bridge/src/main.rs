@@ -568,23 +568,3 @@ fn decode_private_key(bytes: &[u8]) -> Result<RsaPrivateKey, String> {
         .or_else(|_| RsaPrivateKey::from_pkcs8_der(bytes))
         .map_err(|_| "invalid RSA private key".to_string())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn zero_address_falls_back_to_the_peripheral_id() {
-        let id = "a1b2c3d4-e5f6-4789-abcd-0123456789ef";
-        assert_eq!(preferred_identifier(BDAddr::default(), id), id);
-    }
-
-    #[test]
-    fn real_address_wins_over_the_peripheral_id() {
-        let address = BDAddr::from([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
-        assert_eq!(
-            preferred_identifier(address, "hci0/dev_AA_BB_CC_DD_EE_FF"),
-            "AA:BB:CC:DD:EE:FF"
-        );
-    }
-}

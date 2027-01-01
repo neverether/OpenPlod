@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import { initializeDatabase } from '../db/setup';
 import { recordings, transcripts } from '../db/schema';
@@ -14,10 +14,13 @@ const originalFetch = globalThis.fetch;
 const previousLibraryPath = process.env.OPENPLOD_LIBRARY_PATH;
 const token = `header.${Buffer.from(JSON.stringify({ sub: 'fixture-owner' })).toString('base64url')}.signature`;
 const serial = '8810000000000001';
+const created: string[] = [];
 
 beforeAll(() => initializeDatabase());
-afterEach(() => {
+afterEach(async () => {
   globalThis.fetch = originalFetch;
+  // Test files share one database, so remove these rows and, with them, their transcripts.
+  await db.delete(recordings).where(inArray(recordings.id, created.splice(0)));
   if (previousLibraryPath === undefined) delete process.env.OPENPLOD_LIBRARY_PATH;
   else process.env.OPENPLOD_LIBRARY_PATH = previousLibraryPath;
 });
@@ -43,12 +46,14 @@ async function linkAccount(cloudId: string, start: number) {
 async function saveDeviceCopy(start: number) {
   const [row] = await db.insert(recordings).values({ filePath: `/vault/${start}.m4a`, recordingType: 'other', recordedAt: '2026-12-31T00:00:00.000Z',
     sourceProvider: 'plaud', sourceTransport: 'ble', sourceRecordingId: `${serial}:${start}` }).returning({ id: recordings.id });
+  created.push(row!.id);
   return row!.id;
 }
 
 async function saveCloudCopy(cloudId: string, start: number) {
   const [row] = await db.insert(recordings).values({ filePath: `/vault/${cloudId}.ogg`, recordingType: 'other', recordedAt: new Date(start * 1000).toISOString(),
     sourceProvider: 'plaud', sourceTransport: 'cloud', sourceRecordingId: cloudId }).returning({ id: recordings.id });
+  created.push(row!.id);
   return row!.id;
 }
 

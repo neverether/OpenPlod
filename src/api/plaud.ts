@@ -7,7 +7,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { db, sqlite } from '../db/client';
 import { PlaudAutoImport } from '../sync/plaud-auto-import';
-import { recordings, userSettings } from '../db/schema';
+import { recordings, transcripts, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { configuredSyncPath, fingerprintFile, importRecordingFile, incomingDirectory, safeFilename } from '../library/recording-library';
 import { queueRecordingProcessing } from '../library/processing';
@@ -147,6 +147,12 @@ const savedPlaudRecordings = async (): Promise<SavedPlaudRecording[]> => db.sele
   id: recordings.id, sourceId: recordings.sourceRecordingId, transport: recordings.sourceTransport, recordedAt: recordings.recordedAt,
 }).from(recordings).where(eq(recordings.sourceProvider, 'plaud'));
 
+/** Whether the current transcript was made or edited here, so Plaud's must not replace it. */
+async function hasLocalTranscript(recordingId: string): Promise<boolean> {
+  const [current] = await db.select({ versionId: transcripts.currentVersionId }).from(transcripts).where(eq(transcripts.recordingId, recordingId)).limit(1);
+  return current !== undefined && !current.versionId?.startsWith('plaud:');
+}
+
 const cloudSummary = (recording: PlaudCloudRecording, mapped: Map<string, string>) => ({
   id: recording.id,
   filename: recording.filename,
@@ -274,7 +280,7 @@ async function storeCloudTranscript(params: {
     // Plaud's own `is_trans` flag is unreliable: recordings it marks as
     // untranscribed can still return a full transcript, so ask every time.
     const transcript = await client.transcript(recording.id);
-    if (!transcript || transcript.segments.length === 0) return false;
+    if (!transcript || transcript.segments.length === 0 || await hasLocalTranscript(recordingId)) return false;
     const summary = transcript.summaryMarkdown
       ? { overview: transcript.summaryMarkdown, ...(transcript.summaryMeta ?? {}) }
       : null;
@@ -336,7 +342,9 @@ async function runCloudImport(params: {
     job.current = recording.filename;
     const title = cloudTitle(recording);
     // Already fetched from the recorder over Bluetooth: keep that copy instead of adding a second one.
-    const copy = findDeviceCopy(await savedPlaudRecordings(), recording);
+    // An earlier cloud import of this recording goes first, as in the `/cloud` list.
+    const saved = await savedPlaudRecordings();
+    const copy = saved.some(row => row.sourceId === recording.id) ? undefined : findDeviceCopy(saved, recording);
     if (copy) {
       const transcribed = params.includeTranscripts && !recording.isTrash
         && await storeCloudTranscript({ client, recording, recordingId: copy.id, job });

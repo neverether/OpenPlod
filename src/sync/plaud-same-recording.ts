@@ -11,7 +11,7 @@ export interface SavedPlaudRecording { id: string; sourceId: string | null; tran
 export const sessionStart = (sessionId: number): string | null =>
   sessionId >= EARLIEST_SESSION ? new Date(sessionId * 1000).toISOString() : null;
 
-/** The cloud copy of a recording that is still on the device. */
+/** The cloud copy of a recording that is still on the device. Cloud rows do not store the serial, so only the time is compared. */
 export function findCloudCopy<T extends SavedPlaudRecording>(rows: T[], sessionId: number): T | undefined {
   if (sessionId < EARLIEST_SESSION) return undefined;
   return rows.find(row => row.transport === 'cloud' && row.recordedAt !== null

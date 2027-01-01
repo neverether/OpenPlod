@@ -4,7 +4,7 @@ OpenPlod is experimental. The latest prerelease is the active development target
 
 ## Report Privately
 
-Use [GitHub private vulnerability reporting](https://github.com/RemiPelloux/OpenPlod/security/advisories/new). If unavailable, contact the maintainer through [their GitHub profile](https://github.com/RemiPelloux) to arrange a private channel before sharing details. Do not open public issues containing exploit instructions or sensitive artifacts.
+Use [GitHub private vulnerability reporting](https://github.com/neverether/OpenPlod/security/advisories/new). If unavailable, contact the maintainer through [their GitHub profile](https://github.com/neverether) to arrange a private channel before sharing details. Do not open public issues containing exploit instructions or sensitive artifacts.
 
 Include the affected version, platform, impact, a minimal reproduction using non-sensitive files, and redacted diagnostics. Never send account passwords, API keys, pairing tokens, device identities, private audio, or production databases.
 

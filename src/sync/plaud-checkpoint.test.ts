@@ -8,7 +8,7 @@ test('checkpoint keeps prefix, truncates unconfirmed tail and appends each byte 
   const directory = await mkdtemp(join(tmpdir(), 'openplod-checkpoint-'));
   try {
     const path = join(directory, 'audio.part');
-    await writeFile(path, Buffer.from([1, 2, 99]));
+    await writeFile(path, Buffer.from([1, 2, 99, 99, 99]));
     const checkpoint = await openPlaudCheckpoint(path, 2);
     try {
       await checkpoint.save(Buffer.from([1, 2, 3]));

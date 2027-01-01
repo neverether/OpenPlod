@@ -63,7 +63,7 @@ export function AndroidPage() {
         </> : mobile ? <>
           <ConnectionValue label={t('Desktop address')} value={runtime.serviceOrigin} />
           <Button variant="outline" onClick={() => setForgetting(true)}><Unplug />{t('Forget desktop')}</Button>
-        </> : <div className="android-browser-state"><Monitor /><h3>{t('Open OpenPlod on your desktop')}</h3><p>{t('Pairing credentials are available only in the installed app.')}</p><a href="https://github.com/RemiPelloux/OpenPlod/releases" target="_blank" rel="noreferrer">{t('Releases & build instructions')}<ChevronRight /></a></div>}
+        </> : <div className="android-browser-state"><Monitor /><h3>{t('Open OpenPlod on your desktop')}</h3><p>{t('Pairing credentials are available only in the installed app.')}</p><a href="https://github.com/neverether/OpenPlod#download" target="_blank" rel="noreferrer">{t('Releases & build instructions')}<ChevronRight /></a></div>}
       </section>
       <aside className="android-details" aria-label={t('Connection details')}>
         <section><div className="android-section-title"><HardDrive /><h2>{t('Recording vault')}</h2></div><dl><div><dt>{t('Service')}</dt><dd className={`android-health ${health}`}><span role="status">{health === 'checking' ? t('Checking...') : health === 'available' ? t('Reachable') : t('Unavailable')}</span></dd></div><div><dt>{t('Access')}</dt><dd>{mobile ? t('Paired desktop') : desktop ? t('This desktop') : t('Browser')}</dd></div>{desktop && <div><dt>{t('Phone connection')}</dt><dd>{t('Not monitored')}</dd></div>}</dl>{health === 'unavailable' && <p className="android-status-error" role="alert">{t('The vault did not respond. Check the desktop app and network, then retry.')}</p>}</section>

@@ -384,7 +384,7 @@ export function Layout() {
                 <NavLink to="/developer">API</NavLink>
                 <NavLink to="/developer">MCP</NavLink>
                 <a
-                  href="https://github.com/RemiPelloux/OpenPlod"
+                  href="https://github.com/neverether/OpenPlod"
                   target="_blank"
                   rel="noreferrer"
                 >

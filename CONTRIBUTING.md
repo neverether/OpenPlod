@@ -17,6 +17,19 @@ bun run build
 
 For native changes, also build the affected platform. Android changes require `bun run check:android` after building the APK. UI changes need narrow/mobile and desktop checks, keyboard navigation, both themes, and reduced-motion support. CI checks source behavior; it does not establish Bluetooth hardware compatibility.
 
+## Tests
+
+Write tests together with the code, not afterwards.
+
+- Test outcomes through the real path: an API request, an import, a file on disk. Replace only what a test cannot use, such as a provider's server or the recorder.
+- Cover what can go wrong as well as the normal case: lost connections, damaged or cut-off data, cancellation, repeated requests, existing user edits.
+- Skip tests that repeat what the code plainly says, such as a simple condition, a constant or a list of supported models. If a broader test already covers it, do not test it again.
+- Do not add parameters or exports to production code only for a test.
+- Break the code on purpose and check that the test fails.
+- If only real hardware can prove a change, say so in the pull request instead of adding a test that cannot.
+
+For Bluetooth imports, use the [simulated recorder](src/sync/fixtures/simulated-recorder.ts), as in [this import test](src/api/plaud-bluetooth-import.test.ts). It needs `ffmpeg`; without it, those tests are skipped.
+
 ## Data and Protocol Boundaries
 
 - Keep original audio and provenance. Transcript reprocessing creates versions; it must not erase a user edit.

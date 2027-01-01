@@ -19,6 +19,8 @@ jobs:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile
       - run: bun install --cwd web --frozen-lockfile
+      # The tests import a recording from a simulated recorder, which needs real audio tools.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: bun test
       - run: bun run typecheck
       - run: bun run --cwd web lint

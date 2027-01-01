@@ -5,10 +5,9 @@
   "description": "Local-first Plaud Note Pro audio vault, Mistral transcription, Markdown documents, REST API and MCP.",
   "license": "MIT",
   "author": "Remi Pelloux",
-  "repository": { "type": "git", "url": "https://github.com/RemiPelloux/OpenPlod.git" },
-  "homepage": "https://github.com/RemiPelloux/OpenPlod#readme",
-  "bugs": { "url": "https://github.com/RemiPelloux/OpenPlod/issues" },
-  "funding": "https://github.com/sponsors/RemiPelloux",
+  "repository": { "type": "git", "url": "https://github.com/neverether/OpenPlod.git" },
+  "homepage": "https://github.com/neverether/OpenPlod#readme",
+  "bugs": { "url": "https://github.com/neverether/OpenPlod/issues" },
   "keywords": ["plaud", "plaud-note-pro", "audio-vault", "transcription", "markdown", "mistral", "mcp", "tauri", "bluetooth", "linux", "cross-platform"],
   "type": "module",
   "scripts": {

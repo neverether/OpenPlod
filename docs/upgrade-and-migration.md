@@ -50,9 +50,9 @@ check it, so rolling back to them past a schema change is unprotected; use a bac
 
 Desktop builds include the Tauri updater plugin. Update packages are verified against a public
 key compiled into the release build (`TAURI_UPDATER_PUBKEY`, see
-`scripts/release-config.ts`); a package that does not match is rejected by the plugin. Releases
-built without that key ship no updater artifacts, and the in-app updater is not wired to the UI
-yet, so updates remain manual: download, verify `SHA256SUMS.txt`, replace the app.
+`scripts/release-config.ts`); a package that does not match is rejected by the plugin. **Check for
+updates** in Settings needs a signed release that includes `latest.json`. This fork has none yet, so
+update by [building from source](../README.md#build-from-source) and replacing the app.
 
 macOS releases are signed and notarized only when the release workflow has Apple signing secrets.
 Otherwise they are ad-hoc signed and not notarized, and the draft release says so.

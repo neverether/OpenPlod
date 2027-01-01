@@ -65,7 +65,6 @@ export const devices: Record<string, string> = {
   "Cancelling…": "Annulation…",
   "Operation cancelled. Saved authorization status is shown below.": "Opération annulée. L’état de l’autorisation enregistrée est affiché ci-dessous.",
   "Cancellation could not be confirmed. Refresh the authorization status before retrying.": "L’annulation n’a pas pu être confirmée. Actualisez l’état de l’autorisation avant de réessayer.",
-  "Remove local authorization and keys? Recordings on the Mac and Plaud will be kept.": "Supprimer l’autorisation et les clés locales ? Les enregistrements du Mac et du Plaud seront conservés.",
 
   'Plaud account type': 'Type de compte Plaud',
   'Personal Plaud account': 'Compte Plaud personnel',

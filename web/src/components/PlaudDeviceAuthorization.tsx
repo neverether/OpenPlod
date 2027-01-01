@@ -109,7 +109,6 @@ export function PlaudDeviceAuthorization({ status, onAuthorized, variant = 'page
   }
 
   const forget = async () => {
-    if (!window.confirm(t('Remove local authorization and keys? Recordings on the Mac and Plaud will be kept.'))) return
     setVerified(false)
     setBusy(true); setError(''); setNotice('')
     try {
@@ -162,7 +161,7 @@ export function PlaudDeviceAuthorization({ status, onAuthorized, variant = 'page
       </label>}
       {accountType === 'partner' && identity?.developerCredentialsAvailable && <p>{t('Plaud developer credentials are configured on this computer, so the token may be left empty.')}</p>}
       <div className="plaud-authorize-actions">
-        <Button disabled={busy || cancelling || (accountType === 'personal' && !automatic && !token.trim())} onClick={() => void authorize()}>{busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}{automatic ? t('Connect my Plaud') : t('Authorize this computer')}</Button>
+        <Button disabled={busy || cancelling || waitingForDevice || (accountType === 'personal' && !automatic && !token.trim())} onClick={() => void authorize()}>{busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}{automatic ? t('Connect my Plaud') : t('Authorize this computer')}</Button>
       </div>
       {!automatic && <details className="plaud-authorize-help"><summary>{t('Where do I find this token?')}</summary>
         {accountType === 'personal' ? <><p>{rich(t('Sign in at {site}. In your browser developer tools, open Application (or Storage), then Cookies for Plaud, and copy the value of {key}.'), {

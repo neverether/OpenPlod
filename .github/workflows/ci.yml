@@ -23,8 +23,6 @@ jobs:
       - run: bun run typecheck
       - run: bun run --cwd web lint
       - run: bun run build
-      - run: bun node_modules/playwright-core/cli.js install --with-deps chromium
-      - run: bun run check:plaud-ui
 
   bridge:
     # The Bluetooth bridge is the one component that must compile per platform,

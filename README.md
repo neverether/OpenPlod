@@ -144,35 +144,24 @@ token, signed authorization, RSA key pair) with permissions `0600`:
 %APPDATA%/com.openplod.vault/plaud-device.json                       # Windows
 ```
 
-In the desktop app, select **Personal Plaud account**, then **Connect my Plaud**.
-A private Plaud sign-in window opens. Sign in with the account already linked to
-the recorder; OpenPlod retrieves authorization automatically, closes the temporary
-session and verifies encrypted Bluetooth access by reading the recording list.
-No browser cookie needs to be copied. Keep the recorder awake and disconnect
-other Bluetooth clients. Passwords and MFA remain in Plaud's own sign-in page.
+Plaud issues this identity, so authorizing contacts Plaud once. It sends your sign-in and the
+recorder's serial number, never audio. Listing and importing recordings afterwards stay local.
 
-**Cancel** stops sign-in/provisioning or Bluetooth verification. Closing the login
-window also cancels sign-in. On Windows, private sign-in requires WebView2
-101.0.1210.39 or newer; older runtimes may persist login cookies because they
-do not apply incognito mode. On supported runtimes, temporary login cookies
-use the private session. Recorder keys are saved atomically with owner-only permissions. A transient serial-signing
-failure is retried once; uncertain key-generation requests are not replayed.
-If keys are saved but Bluetooth is unavailable, use **Verify Bluetooth access**
-to retry with the existing keys. Removing authorization cancels pending work and
-removes local keys only; recordings on the Mac and Plaud are kept.
+1. Wake the recorder near your computer and disconnect other Bluetooth clients.
+2. In the desktop app, choose **Personal Plaud account**, then **Connect my Plaud**.
+3. Sign in on Plaud's page with the account already linked to the recorder.
 
-Browser-only clients retain manual `pld_ut` entry; partner users select **Plaud
-Partner account**. API clients must send `accountType: "personal"` for consumer
-authorization; omitting it preserves historical partner/developer behavior.
+OpenPlod saves the recorder keys, closes the private window without keeping your login, and checks
+the connection. If only Bluetooth failed, use **Verify Bluetooth access**; you do not need to sign in
+again. **Remove authorization** deletes the keys from this computer and keeps all recordings.
 
-Hardware validation on macOS Apple Silicon / Note Pro covered authorization, imports,
-checkpoint reuse, native playback and preservation of device originals. Windows/Linux personal sign-in and hardware transfer remain
-unverified. CI separately checks source behavior, bridge builds and macOS native authorization.
+In a browser, paste the `pld_ut` cookie instead. Plaud developers can choose **Plaud Partner
+account**. API clients must send `accountType: "personal"` for a personal account.
 
-Imports show the current step, received bytes and a circular percentage for measurable
-steps. Resumes reuse local bytes. Long downloads and conversions use inactivity timeouts;
-large recordings require sufficient memory and disk space. No user identity, account
-credential or SDK is distributed.
+Verified on an Apple Silicon Mac with a Note Pro. Sign-in on Windows and Linux, and signing in with
+Apple, are untested. Windows needs WebView2 101.0.1210.39 or newer; older versions may keep the
+login cookie.
+
 **Do not reset or rebind a device** to work around authorization errors.
 
 ## Android Companion

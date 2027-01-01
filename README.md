@@ -6,12 +6,10 @@
 <p align="center"><strong>Local-first Plaud Note Pro recording vault, transcription, and Markdown workspace.</strong></p>
 <p align="center">Import over Bluetooth. Keep your original audio. Turn recordings into documents and source-linked AI conversations.</p>
 <p align="center">
-  <a href="https://github.com/RemiPelloux/OpenPlod/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RemiPelloux/OpenPlod?style=flat-square&color=3975EE" /></a>
-  <a href="https://github.com/RemiPelloux/OpenPlod/actions/workflows/ci.yml"><img alt="CI source checks" src="https://github.com/RemiPelloux/OpenPlod/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/neverether/OpenPlod/actions/workflows/ci.yml"><img alt="CI source checks" src="https://github.com/neverether/OpenPlod/actions/workflows/ci.yml/badge.svg" /></a>
   <img alt="macOS, Linux and Windows desktop" src="https://img.shields.io/badge/desktop-macOS%20%7C%20Linux%20%7C%20Windows-111113?style=flat-square" />
   <a href="docs/mcp.md"><img alt="MCP read-only by default" src="https://img.shields.io/badge/MCP-read--only%20by%20default-197A68?style=flat-square" /></a>
   <a href="LICENSING.md"><img alt="MIT license for OpenPlod contributions; see licensing scope" src="https://img.shields.io/badge/license-MIT-197A68?style=flat-square" /></a>
-  <a href="https://github.com/sponsors/RemiPelloux"><img alt="Sponsor Remi Pelloux" src="https://img.shields.io/badge/Sponsor-Remi%20Pelloux-DB2777?style=flat-square" /></a>
 </p>
 <p align="center">
   <a href="#download">Download</a> &middot;
@@ -64,17 +62,7 @@ one transaction, and updated dependencies. See the [changelog](CHANGELOG.md#110-
 
 ## Download
 
-Get the installers from the **[latest release](https://github.com/RemiPelloux/OpenPlod/releases/latest)**.
-
-| Platform | Package | Notes |
-| --- | --- | --- |
-| macOS Apple Silicon | `.dmg` | Ad-hoc signed, not notarized: approve it in Privacy & Security. |
-| Windows x64 | `.exe` or `.msi` | Unsigned. Bluetooth extraction not verified on Windows hardware. |
-| Linux x64 | `.deb` or `.rpm` | Declares BlueZ, D-Bus, and ffmpeg dependencies. |
-| Android ARM64 | [Build it](#android-companion) | No public APK; sign with your own keystore. |
-
-Verify downloads with `SHA256SUMS.txt` from the same release:
-`shasum -a 256 -c SHA256SUMS.txt --ignore-missing`.
+This fork has no published installers yet. [Build from source](#build-from-source).
 
 **Upgrading:** quit OpenPlod, back up the vault, and replace only the app. Never delete the vault
 directory. See [upgrade and migration](docs/upgrade-and-migration.md).
@@ -89,7 +77,7 @@ and `ffprobe` on the app's `PATH`.
 
 ```bash
 xcode-select --install && brew install ffmpeg
-git clone https://github.com/RemiPelloux/OpenPlod.git && cd OpenPlod
+git clone https://github.com/neverether/OpenPlod.git && cd OpenPlod
 bun install --frozen-lockfile && bun install --cwd web --frozen-lockfile
 bun run install:mac --launch
 ```
@@ -102,11 +90,14 @@ The installer builds, verifies, and replaces `/Applications/OpenPlod.app`, archi
 Also install `bluez` and `dbus`.
 
 ```bash
-git clone https://github.com/RemiPelloux/OpenPlod.git && cd OpenPlod
+git clone https://github.com/neverether/OpenPlod.git && cd OpenPlod
 bun install --frozen-lockfile && bun install --cwd web --frozen-lockfile
 bun run tauri build --no-bundle
 ./src-tauri/target/release/openplod
 ```
+
+On Windows, run the same commands; `bluez` and `dbus` are not needed. The app is
+`src-tauri\target\release\openplod.exe`.
 
 The app runs its own Bun service on port **3487** and a Rust `plaud-bridge`
 ([`btleplug`](https://github.com/deviceplug/btleplug)) for Bluetooth on every desktop platform.
@@ -258,15 +249,14 @@ Bluetooth. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 | App cannot reach its service | Something else is using port 3487, such as a dev backend. |
 | Old-looking interface on macOS | Check **Settings > About OpenPlod**; reinstall with `bun run install:mac`. |
 
-Run `bun run doctor --json` and include it, redacted, when you [open an issue](https://github.com/RemiPelloux/OpenPlod/issues).
+Run `bun run doctor --json` and include it, redacted, when you [open an issue](https://github.com/neverether/OpenPlod/issues).
 Never attach device identities, private audio, or pairing QR codes.
 
-## Sponsor and Support
+## Maintenance
 
-OpenPlod is maintained by [Remi Pelloux](https://github.com/RemiPelloux).
-[Sponsoring](https://github.com/sponsors/RemiPelloux) funds test devices, compatibility work, and
-signed distribution. It does not buy a paid tier or support guarantees. Stars, bug reports, and
-focused fixes help too.
+This is a maintained fork of [Remi Pelloux's OpenPlod](https://github.com/RemiPelloux/OpenPlod). It
+keeps the same app ID, so it opens an existing OpenPlod vault. Report problems with this fork
+[here](https://github.com/neverether/OpenPlod/issues), not upstream.
 
 ## Credits and Licensing
 

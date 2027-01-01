@@ -30,4 +30,4 @@ For native changes, also build the affected platform. Android changes require `b
 
 Explain what changed, why, and how it was verified. Document compatibility changes and known gaps. A passing unit test is not a hardware acceptance result. Report device model/firmware without unique identifiers. Confirm third-party licensing before adding or distributing dependencies.
 
-For vulnerabilities, follow [SECURITY.md](SECURITY.md). For sponsorship or maintainer contact, visit [Remi Pelloux](https://github.com/RemiPelloux).
+For vulnerabilities, follow [SECURITY.md](SECURITY.md). For other questions, [open an issue](https://github.com/neverether/OpenPlod/issues).

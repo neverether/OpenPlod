@@ -9,11 +9,11 @@ const BEGINNING_OF_STREAM = 0x02;
 
 /**
  * Returns the same audio without that stream. Pages are copied unchanged, so
- * nothing is re-encoded. Anything else, including damaged Ogg, is returned as is.
+ * nothing is re-encoded. A file without that stream, or one that is not made of
+ * whole Ogg pages (another format, or cut off inside a page), is returned as is.
  */
 export function withoutPlaudStream(file: Buffer): Buffer {
-  if (file.toString('latin1', 0, 4) !== 'OggS') return file;
-  const pages: { start: number; end: number; serial: number }[] = [];
+  const kept: Buffer[] = [];
   const extra = new Set<number>();
   let start = 0;
   while (start < file.length) {
@@ -26,10 +26,8 @@ export function withoutPlaudStream(file: Buffer): Buffer {
     const serial = file.readUInt32LE(start + 14);
     const first = (file.readUInt8(start + 5) & BEGINNING_OF_STREAM) !== 0;
     if (first && file.toString('latin1', body, Math.min(end, body + MARKER.length)) === MARKER) extra.add(serial);
-    pages.push({ start, end, serial });
+    if (!extra.has(serial)) kept.push(file.subarray(start, end));
     start = end;
   }
-  const kept = pages.filter(page => !extra.has(page.serial));
-  if (extra.size === 0 || kept.length === 0) return file;
-  return Buffer.concat(kept.map(page => file.subarray(page.start, page.end)));
+  return extra.size > 0 ? Buffer.concat(kept) : file;
 }

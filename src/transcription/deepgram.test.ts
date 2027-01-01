@@ -29,7 +29,7 @@ describe('withoutPlaudStream', () => {
   test('leaves other files alone', () => {
     const plain = Buffer.concat([head, tags, audio, last]);
     const truncated = Buffer.concat([head, marker, tags, audio.subarray(0, 100)]);
-    for (const file of [plain, truncated, Buffer.from('ID3 audio'), Buffer.alloc(0), marker]) expect(withoutPlaudStream(file)).toBe(file);
+    for (const file of [plain, truncated, Buffer.from('ID3 audio'), Buffer.alloc(0)]) expect(withoutPlaudStream(file)).toBe(file);
   });
 });
 

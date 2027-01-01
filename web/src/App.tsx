@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Layout } from '@/components/Layout'
 import { Loader2 } from "@/components/icons"
 import { RuntimeGate } from '@/components/RuntimeGate'
@@ -57,6 +58,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
+      <ConfirmDialog />
     </RuntimeGate>
   )
 }

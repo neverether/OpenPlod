@@ -13,6 +13,7 @@ import { exportDocument, safeDocumentName } from '@/lib/document-export'
 import { apiUrl, authenticatedHeaders } from '@/lib/runtime'
 import { providerVersionPair, versionTitle } from '@/lib/provider-versions'
 import { jobStatusLabel } from '@/lib/transcription'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, t, tn } from '@/i18n'
 import './transcript-studio.css'
 
@@ -901,8 +902,8 @@ function StructurePanel({ recording, busy, run }: { recording: Recording; busy: 
                         </Button>
                       ))}
                       <Button variant="ghost" size="sm" disabled={Boolean(busy)}
-                        onClick={() => {
-                          if (!window.confirm(t('Delete this saved analysis? The transcript is not affected.'))) return
+                        onClick={async () => {
+                          if (!await confirmAction(t('Delete this saved analysis? The transcript is not affected.'))) return
                           void run('structure-delete', async () => {
                             await api.deleteStructure(recording.id, selected.id)
                             await reload()

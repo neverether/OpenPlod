@@ -19,5 +19,13 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      'no-restricted-globals': ['error', {
+        checkGlobalObject: true,
+        globals: ['confirm', 'alert', 'prompt'].map(name => ({
+          name, message: 'The macOS app cannot show browser dialogs. Use confirmAction from @/lib/confirm.',
+        })),
+      }],
+    },
   },
 ])

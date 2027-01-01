@@ -26,6 +26,7 @@
     "test": "bun test",
     "bench": "bun run scripts/benchmark.ts",
     "check:a11y": "node scripts/check-a11y.mjs",
+    "check:confirmations": "node scripts/check-confirmations.mjs",
     "mcp": "bun run src/mcp/index.ts",
     "check:android": "bun run scripts/check-android-alignment.ts",
     "check:studio": "node scripts/check-transcript-studio-ui.mjs",

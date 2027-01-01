@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, AudioLines, Bluetooth, FileAudio, FileText, FolderHeart, Home, Loader2, MessageSquare, Mic, NotebookPen, Rocket, Search, Settings, Smartphone, Upload, Workflow, X } from "@/components/icons";
 import { ONBOARDING_EVENT } from "@/lib/ai-settings";
 import { api } from "@/lib/api";
+import { useQuestion } from "@/lib/confirm";
 import { apiUrl, authenticatedHeaders } from "@/lib/runtime";
 import { knowledgeApi, recordingLink } from "@/lib/knowledge";
 import { formatDuration } from "@/lib/utils";
@@ -46,7 +47,9 @@ export function WorkspaceSearch() {
     [mode, setMode] = useState<SearchMode>("keyword"),
     [note, setNote] = useState("");
   const navigate = useNavigate();
+  const question = useQuestion();
   useEffect(() => {
+    if (question) return; // Answer the open question first.
     const key = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -55,7 +58,7 @@ export function WorkspaceSearch() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [question]);
   useEffect(() => {
     if (!open || query.trim().length < 2) return;
     const abort = new AbortController();

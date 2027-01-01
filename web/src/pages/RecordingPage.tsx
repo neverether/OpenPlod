@@ -10,6 +10,7 @@ import { deliverCapture } from '@/lib/outbox-delivery'
 import { OutboxPanel } from '@/components/OutboxPanel'
 import { formatDuration } from '@/lib/utils'
 import { completePendingAndroidShare, readPendingAndroidShare } from '@/lib/android-share'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, t } from '@/i18n'
 
 type CaptureState = 'idle' | 'requesting' | 'recording' | 'paused' | 'review' | 'uploading' | 'stored'
@@ -245,7 +246,7 @@ export function RecordingPage() {
   }
 
   const discard = async () => {
-    if (capture && !window.confirm(t('Discard this local recording?'))) return
+    if (capture && !await confirmAction(t('Discard this local recording?'))) return
     if (capture) await removePendingCapture(capture.id).catch(() => undefined)
     if (audioUrl) URL.revokeObjectURL(audioUrl)
     setCapture(null)
@@ -257,8 +258,8 @@ export function RecordingPage() {
     setState('idle')
   }
 
-  const goBack = () => {
-    if ((state === 'recording' || state === 'paused') && !window.confirm(t('Stop and leave this recording?'))) return
+  const goBack = async () => {
+    if ((state === 'recording' || state === 'paused') && !await confirmAction(t('Stop and leave this recording?'))) return
     if (state === 'recording' || state === 'paused') stopRecording()
     navigate('/')
   }

@@ -25,6 +25,7 @@ jobs:
       - run: bun run typecheck
       - run: bun run --cwd web lint
       - run: bun run build
+      - run: bun run check:confirmations
 
   bridge:
     # The Bluetooth code differs per platform. It has its own job so that its

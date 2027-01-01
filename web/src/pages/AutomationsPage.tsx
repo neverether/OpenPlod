@@ -11,6 +11,7 @@ import {
   type AutomationRule, type Connector, type ConnectorSettings, type RuleAction, type RuleInput, type RulePreview, type RuleRun, type RuleTrigger, type TaskDraft,
   type WebhookDelivery, type WebhookEventType, type WebhookSubscription,
 } from '@/lib/automation-api'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, t, tn } from '@/i18n'
 import './automations.css'
 
@@ -113,7 +114,7 @@ function RulesPanel() {
           <Button size="sm" variant="ghost" onClick={() => setEditing(rule)}><Pencil />{t('Edit')}</Button>
           <Button size="sm" variant="ghost" disabled={busy === rule.id} onClick={() => void run(rule.id, () => rulesApi.update(rule.id, { enabled: !rule.enabled, revision: rule.revision }))}>
             {busy === rule.id ? <Loader2 className="animate-spin" /> : rule.enabled ? <X /> : <Check />}{rule.enabled ? t('Turn off') : t('Turn on')}</Button>
-          <Button size="sm" variant="ghost" disabled={busy === `delete:${rule.id}`} onClick={() => { if (window.confirm(t('Delete the rule “{name}”? Its history is kept.', { name: rule.name }))) void run(`delete:${rule.id}`, () => rulesApi.remove(rule.id)) }}><Trash2 />{t('Delete')}</Button>
+          <Button size="sm" variant="ghost" disabled={busy === `delete:${rule.id}`} onClick={async () => { if (await confirmAction(t('Delete the rule “{name}”? Its history is kept.', { name: rule.name }))) void run(`delete:${rule.id}`, () => rulesApi.remove(rule.id)) }}><Trash2 />{t('Delete')}</Button>
         </footer>
       </li>)}</ul>}
     {editing && <RuleEditor rule={editing === 'new' ? null : editing} context={context} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await load() }} />}
@@ -285,8 +286,8 @@ function WebhooksPanel() {
           <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => void run(`test:${hook.id}`, () => webhooksApi.test(hook.id))}>{busy === `test:${hook.id}` ? <Loader2 className="animate-spin" /> : <Send />}{t('Send test')}</Button>
           <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => void run(hook.id, () => webhooksApi.update(hook.id, { enabled: !hook.enabled }))}>{hook.enabled ? <X /> : <Check />}{hook.enabled ? t('Turn off') : t('Turn on')}</Button>
           <Button size="sm" variant="ghost" onClick={() => { if (open === hook.id) setOpen(null); else void showDeliveries(hook.id).catch(failure => setError(message(failure))) }}><History />{t('Deliveries')}</Button>
-          <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => { if (window.confirm(t('Rotate the signing secret? The receiver must be updated.'))) void run(`rotate:${hook.id}`, async () => { const next = await webhooksApi.rotate(hook.id); setSecret({ name: next.name, value: next.secret }) }) }}><KeyRound />{t('Rotate secret')}</Button>
-          <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => { if (window.confirm(t('Delete the webhook “{name}” and its delivery history?', { name: hook.name }))) void run(`delete:${hook.id}`, () => webhooksApi.remove(hook.id)) }}><Trash2 />{t('Delete')}</Button>
+          <Button size="sm" variant="ghost" disabled={!!busy} onClick={async () => { if (await confirmAction(t('Rotate the signing secret? The receiver must be updated.'))) void run(`rotate:${hook.id}`, async () => { const next = await webhooksApi.rotate(hook.id); setSecret({ name: next.name, value: next.secret }) }) }}><KeyRound />{t('Rotate secret')}</Button>
+          <Button size="sm" variant="ghost" disabled={!!busy} onClick={async () => { if (await confirmAction(t('Delete the webhook “{name}” and its delivery history?', { name: hook.name }))) void run(`delete:${hook.id}`, () => webhooksApi.remove(hook.id)) }}><Trash2 />{t('Delete')}</Button>
         </footer>
         {open === hook.id && <DeliveryList deliveries={deliveries} busy={busy} onRedeliver={id => void run(`redeliver:${id}`, () => webhooksApi.redeliver(id))} />}
       </li>)}</ul>}
@@ -304,8 +305,8 @@ function DeliveryList({ deliveries, busy, onRedeliver }: { deliveries: WebhookDe
     {delivery.lastError && <p className="automation-hint">{delivery.lastError}</p>}
     {delivery.nextAttemptAt && <p className="automation-hint">{t('Next attempt {date}', { date: when(delivery.nextAttemptAt) })}</p>}
     <ol>{delivery.attempts.map(attempt => <li key={attempt.attempt}>#{attempt.attempt} {attempt.trigger === 'manual' ? t('manual') : t('auto')} · {attempt.outcome ? statusLabel(attempt.outcome) : t('sending')}{attempt.statusCode ? ` · HTTP ${attempt.statusCode}` : ''}{attempt.durationMs !== null ? ` · ${attempt.durationMs} ms` : ''}</li>)}</ol>
-    {['failed', 'unknown', 'blocked', 'skipped', 'delivered'].includes(delivery.status) && <Button size="sm" variant="ghost" disabled={busy === `redeliver:${delivery.id}`} onClick={() => {
-      if (delivery.status !== 'delivered' || window.confirm(t('This event was already delivered. Send it again with the same ids?'))) onRedeliver(delivery.id)
+    {['failed', 'unknown', 'blocked', 'skipped', 'delivered'].includes(delivery.status) && <Button size="sm" variant="ghost" disabled={busy === `redeliver:${delivery.id}`} onClick={async () => {
+      if (delivery.status !== 'delivered' || await confirmAction(t('This event was already delivered. Send it again with the same ids?'))) onRedeliver(delivery.id)
     }}><RotateCcw />{t('Redeliver')}</Button>}
   </li>)}</ul>
 }
@@ -387,12 +388,12 @@ function TasksPanel() {
     <div className="tasks-export">
       <select aria-label={t('Connector')} value={connector} onChange={event => setConnector(event.target.value as Connector)}>
         {CONNECTORS.map(item => <option key={item} value={item} disabled={!connectors?.[item].configured}>{connectors?.[item].configured ? connectorName(item) : t('{name} (not set up)', { name: connectorName(item) })}</option>)}</select>
-      <Button disabled={!approved.length || !connectors?.[connector].configured || !!busy} onClick={() => {
-        if (!window.confirm(tn(approved.length, 'Create {count} approved task in {connector}? Task titles and notes are sent to {connector}.', 'Create {count} approved tasks in {connector}? Task titles and notes are sent to {connector}.', { connector: connectorName(connector) }))) return
+      <Button disabled={!approved.length || !connectors?.[connector].configured || !!busy} onClick={async () => {
+        if (!await confirmAction(tn(approved.length, 'Create {count} approved task in {connector}? Task titles and notes are sent to {connector}.', 'Create {count} approved tasks in {connector}? Task titles and notes are sent to {connector}.', { connector: connectorName(connector) }))) return
         void run('export', async () => {
           const { results } = await tasksApi.export(connector, approved.map(task => task.id))
           const unknown = results.filter(item => item.status === 'unknown')
-          if (unknown.length && window.confirm(tn(unknown.length, '{count} export may already exist in {connector} (no confirmation was received). Check {connector} first. Send again anyway? This can create duplicates.', '{count} exports may already exist in {connector} (no confirmation was received). Check {connector} first. Send again anyway? This can create duplicates.', { connector: connectorName(connector) })))
+          if (unknown.length && await confirmAction(tn(unknown.length, '{count} export may already exist in {connector} (no confirmation was received). Check {connector} first. Send again anyway? This can create duplicates.', '{count} exports may already exist in {connector} (no confirmation was received). Check {connector} first. Send again anyway? This can create duplicates.', { connector: connectorName(connector) })))
             await tasksApi.export(connector, unknown.map(item => item.taskId), true)
           return t('{created} created, {failed} failed, {unknown} unknown, {skipped} skipped.', { created: results.filter(item => item.status === 'created').length, failed: results.filter(item => item.status === 'failed').length, unknown: unknown.length, skipped: results.filter(item => item.status === 'skipped').length })
         })

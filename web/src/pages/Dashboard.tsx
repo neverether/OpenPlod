@@ -45,6 +45,7 @@ import { RecordingTagsDialog } from "@/components/RecordingTagsDialog";
 import { Button } from "@/components/ui/button";
 import { api, type Recording } from "@/lib/api";
 import { formatDuration } from "@/lib/utils";
+import { confirmAction } from '@/lib/confirm';
 import { formatDate, t, tn } from "@/i18n";
 import { BatchTranscribe } from '@/components/BatchTranscribe'
 import { COLLECTIONS_EVENT, CollectionContextSubmenu, CollectionDropdownSubmenu, CollectionNameDialog } from '@/components/RecordingCollections'
@@ -211,7 +212,7 @@ export function Dashboard() {
   };
   const purge = async (id: string) => {
     if (
-      !window.confirm(
+      !await confirmAction(
         t("Permanently delete this recording and its audio? This cannot be undone."),
       )
     )
@@ -239,7 +240,7 @@ export function Dashboard() {
     }
   };
   const deleteCollection = async (collection: RecordingCollection) => {
-    if (!window.confirm(t('Delete the collection "{name}"? Its recordings are kept.', { name: collection.name }))) return;
+    if (!await confirmAction(t('Delete the collection "{name}"? Its recordings are kept.', { name: collection.name }))) return;
     try {
       await knowledgeApi.deleteCollection(collection.id, collection.revision);
       collectionsChanged();

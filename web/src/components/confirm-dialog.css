@@ -1,0 +1,5 @@
+/* Above every other dialog and menu, because any of them can ask. */
+.confirm-dialog-overlay { position: fixed; inset: 0; z-index: 110; background: rgb(0 0 0 / 55%); }
+.confirm-dialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 111; width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 40px); overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); color: var(--popover-foreground); padding: 24px; box-shadow: var(--shadow); }
+.confirm-dialog h2 { font-size: 15px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.confirm-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

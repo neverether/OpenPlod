@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { NoteDialog } from '@/components/NoteDialogs'
 import { aiSettingsApi, profilesApi, type AiSettings, type ProfileInput, type ProfilePreset, type SpeechProvider, type TranscriptionProfile } from '@/lib/ai-settings'
 import { PROMPT_LIMIT, joinLabels, languageLabel, localizeLanguages, profileFit } from '@/lib/transcription'
+import { confirmAction } from '@/lib/confirm'
 import { t, tn } from '@/i18n'
 import './profiles.css'
 
@@ -56,7 +57,7 @@ export function TranscriptionProfilesPanel() {
           {fit && fit.ignored.length > 0 && <p className="profile-hint" data-warn>{t('{provider} ignores the {items}.', { provider: fit.label, items: joinLabels(fit.ignored, 'conjunction') })}</p>}
           <footer>
             <Button size="sm" variant="ghost" onClick={() => setEditing(profile)}><Pencil />{t('Edit')}</Button>
-            <Button size="sm" variant="ghost" disabled={busy === profile.id} onClick={() => { if (window.confirm(t('Delete the profile “{name}”? Transcripts made with it keep their provenance.', { name: profile.name }))) void run(profile.id, () => profilesApi.remove(profile.id)) }}>{busy === profile.id ? <Loader2 className="animate-spin" /> : <Trash2 />}{t('Delete')}</Button>
+            <Button size="sm" variant="ghost" disabled={busy === profile.id} onClick={async () => { if (await confirmAction(t('Delete the profile “{name}”? Transcripts made with it keep their provenance.', { name: profile.name }))) void run(profile.id, () => profilesApi.remove(profile.id)) }}>{busy === profile.id ? <Loader2 className="animate-spin" /> : <Trash2 />}{t('Delete')}</Button>
           </footer>
         </li>
       })}</ul>}

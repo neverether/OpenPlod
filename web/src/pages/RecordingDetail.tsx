@@ -43,6 +43,7 @@ import { RecordingBookmarks } from '@/components/RecordingBookmarks'
 import { SegmentEditor } from '@/components/SegmentEditor'
 import { api, speakerLabel, type Recording, type TranscriptSegment, type TranscriptVersion } from '@/lib/api'
 import { formatDuration } from '@/lib/utils'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, t } from '@/i18n'
 import { exportDocument, exportOriginalAudio, recordingMarkdown, safeDocumentName as safeName } from '@/lib/document-export'
 import { deviceCommand, supportsPlaudDevice, vaultArguments } from '@/lib/plaud-device'
@@ -288,7 +289,7 @@ export function RecordingDetail({ backPath = '/' }: { backPath?: string }) {
   }
 
   const trashRecording = async () => {
-    if (!recording || !window.confirm(t('Move this recording to Trash for 30 days?'))) return
+    if (!recording || !await confirmAction(t('Move this recording to Trash for 30 days?'))) return
     await api.trashRecording(recording.id)
     navigate('/')
   }

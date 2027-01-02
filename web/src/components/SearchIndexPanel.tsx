@@ -3,6 +3,7 @@ import { Loader2, RefreshCw, Save, Search } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { knowledgeApi, type IndexStatus, type KnowledgeSettings } from '@/lib/knowledge'
+import { confirmAction } from '@/lib/confirm'
 import { t, tn } from '@/i18n'
 import './knowledge.css'
 
@@ -32,7 +33,7 @@ export function SearchIndexPanel() {
   const cloud = draft?.embeddingProvider === 'openai' || draft?.embeddingProvider === 'mistral'
   const save = async () => {
     if (!draft) return
-    if (cloud && !window.confirm(t('Send every indexed transcript and note passage, and each search query, to {provider} to compute embeddings? This may be billed. Local-only mode still blocks it.', { provider: draft.embeddingProvider === 'openai' ? 'OpenAI' : 'Mistral' }))) return
+    if (cloud && !await confirmAction(t('Send every indexed transcript and note passage, and each search query, to {provider} to compute embeddings? This may be billed. Local-only mode still blocks it.', { provider: draft.embeddingProvider === 'openai' ? 'OpenAI' : 'Mistral' }))) return
     setBusy('save'); setError(''); setMessage('')
     try { const next = await knowledgeApi.saveSearchSettings({ ...draft, cloudOptIn: cloud, ...(cloud ? { confirmCloud: true } : {}) }); setStatus(next); setDraft(next.settings); setMessage(t('Saved.')) }
     catch (e) { setError((e as Error).message) } finally { setBusy('') }

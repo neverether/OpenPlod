@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { NoteDialog } from '@/components/NoteDialogs'
 import { notesApi, type ExportItem, type ExportResult, type ExportStatus } from '@/lib/notes-api'
 import { getRuntime } from '@/lib/runtime'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, t, tn } from '@/i18n'
 import './knowledge.css'
 
@@ -63,7 +64,7 @@ export function MarkdownExportDialog({ onClose }: { onClose: () => void }) {
     setError('')
     try {
       const picked = await invoke<string | null>('pick_export_folder')
-      if (picked && window.confirm(t('Export notes to {folder}? OpenPlod will write Markdown files there and never overwrite files you edit.', { folder: picked }))) await saveFolder(picked)
+      if (picked && await confirmAction(t('Export notes to {folder}? OpenPlod will write Markdown files there and never overwrite files you edit.', { folder: picked }))) await saveFolder(picked)
     } catch (failure) { setError(errorMessage(failure)) }
   }
   const ready = status?.configured && !status.error

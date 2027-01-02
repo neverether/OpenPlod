@@ -78,8 +78,8 @@ try {
   assert(edited.startsWith('**'), 'Toolbar must format the actual selection');
   assert.equal(await page.getByRole('button', { name: 'Save note', exact: true }).isEnabled(), true);
   await page.getByRole('button', { name: 'Document actions', exact: true }).click();
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('menuitem', { name: 'Reload saved note', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Continue', exact: true }).click();
   await page.waitForFunction(content => document.querySelector('[aria-label="Markdown content"]').value === content, original.content);
   if (process.env.OPENPLOD_TEST_MUTATIONS === 'isolated-snapshot') {
     assert.equal(new URL(origin).port, '3492', 'Mutating checks are restricted to the isolated snapshot');

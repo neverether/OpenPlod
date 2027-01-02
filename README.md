@@ -234,6 +234,7 @@ Before a pull request:
 
 ```bash
 bun test && bun run typecheck && bun run --cwd web lint && bun run build
+bun run check:confirmations # needs Google Chrome
 ```
 
 Docker (`docker compose up --build`, port 3456) runs the web vault and file imports, without

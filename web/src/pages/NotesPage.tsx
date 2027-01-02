@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { ArrowLeft, BookmarkPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FilePlus2, FileText, Folder, FolderOpen, FolderPlus, History, Inbox, Loader2, MoreHorizontal, NotebookPen, Pencil, RefreshCw, RotateCcw, Save, Search, Send, SlidersHorizontal, Sparkles, Star, Trash2, Upload, X } from "@/components/icons"
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { NoteMetadata } from '@/components/NoteMetadata'
 import { MarkdownExportDialog } from '@/components/MarkdownExportDialog'
 import { notesApi, folderPaths, type NoteFolder, type NoteDocument, type NotePage, type NoteVersion, type SavedView, type SavedViewFilters } from '@/lib/notes-api'
 import { exportDocument, safeDocumentName } from '@/lib/document-export'
+import { confirmAction } from '@/lib/confirm'
 import { formatDate, t, tn } from '@/i18n'
 import './notes.css'
 
@@ -21,6 +22,7 @@ function clearDraft(id: string) { try { sessionStorage.removeItem(draftKey(id)) 
 
 export function NotesPage() {
   const [params, setParams] = useSearchParams()
+  const openPath = useNavigate()
   const selectedId = params.get('document') || ''
   const [folders, setFolders] = useState<NoteFolder[]>([])
   const [view, setView] = useState('all')
@@ -118,32 +120,38 @@ export function NotesPage() {
     if (!dirty) return
     const unload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     const navigate = (event: MouseEvent) => {
-      const link = (event.target as Element)?.closest('a[href]')
+      const link = (event.target as Element)?.closest<HTMLAnchorElement>('a[href]')
       if (!link || link.getAttribute('target') === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if (!window.confirm(t('Leave without saving your note changes?'))) { event.preventDefault(); event.stopPropagation() }
-      else if (document) clearDraft(document.id)
+      // The answer comes later, so stop this click now and open the link once the user agrees.
+      event.preventDefault(); event.stopPropagation()
+      const { pathname, search, hash } = new URL(link.href)
+      void confirmAction(t('Leave without saving your note changes?')).then(confirmed => {
+        if (!confirmed) return
+        if (document) clearDraft(document.id)
+        openPath(pathname + search + hash)
+      })
     }
     window.addEventListener('beforeunload', unload)
     window.document.addEventListener('click', navigate, true)
     return () => { window.removeEventListener('beforeunload', unload); window.document.removeEventListener('click', navigate, true) }
-  }, [dirty, document])
+  }, [dirty, document, openPath])
 
-  const canLeave = () => {
+  const canLeave = async () => {
     if (!dirty) return true
-    if (!window.confirm(t('Discard the unsaved changes to this note?'))) return false
+    if (!await confirmAction(t('Discard the unsaved changes to this note?'))) return false
     if (document) clearDraft(document.id)
     return true
   }
-  const selectDocument = (id: string) => {
-    if (busy || !canLeave()) return
+  const selectDocument = async (id: string) => {
+    if (busy || !await canLeave()) return
     setNotice(''); setError(''); setParams(id ? { document: id } : {}); setMode('preview')
   }
-  const selectView = (next: string) => {
-    if (busy || !canLeave()) return
+  const selectView = async (next: string) => {
+    if (busy || !await canLeave()) return
     setView(next); setOffset(0); setParams({}); setError(''); setNotice(''); setSidebarOpen(false); setActiveView(null)
   }
-  const applySavedView = (saved: SavedView) => {
-    if (busy || !canLeave()) return
+  const applySavedView = async (saved: SavedView) => {
+    if (busy || !await canLeave()) return
     const { filters } = saved
     setView(filters.folderId || (filters.view !== 'all' ? filters.view : 'all')); setQuery(filters.q); setSort(filters.sort); setTag(filters.tag || '')
     setOffset(0); setParams({}); setError(''); setNotice(''); setSidebarOpen(false); setActiveView(saved)
@@ -155,8 +163,8 @@ export function NotesPage() {
     catch (error) { setError(errorMessage(error)) }
     finally { setBusy(false) }
   }
-  const createNote = () => {
-    if (!canLeave()) return
+  const createNote = async () => {
+    if (!await canLeave()) return
     void mutate(async () => {
       const note = await notesApi.create({ title: t('Untitled note'), content: '', folderId: targetFolder, idempotencyKey: crypto.randomUUID() })
       setParams({ document: note.id }); applyDocument(note); setMode('edit')
@@ -175,7 +183,7 @@ export function NotesPage() {
       .catch(error => setError(errorMessage(error)))
   }
   const importFiles = async (files: File[]) => {
-    if (!files.length || !canLeave()) return
+    if (!files.length || !await canLeave()) return
     if (files.length > 20) { setError(t('Import up to 20 Markdown files at once.')); return }
     await mutate(async () => {
       let imported = 0
@@ -216,12 +224,12 @@ export function NotesPage() {
         <header><button className="notes-folder-toggle" type="button" aria-label={t('Toggle folders')} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(value => !value)}><Folder /></button><h2>{viewName}</h2><span>{page.total}</span>
           {activeView ? <DropdownMenu.Root><DropdownMenu.Trigger asChild><Button size="icon" variant="ghost" aria-label={t('Saved view actions')} title={t('Saved view actions')}><MoreHorizontal /></Button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content className="action-menu" align="end">
             <DropdownMenu.Item onSelect={() => setViewDialog(activeView)}><Pencil />{t('Rename view')}</DropdownMenu.Item>
-            <DropdownMenu.Item onSelect={() => { if (window.confirm(t('Delete the saved view "{name}"? Notes are not affected.', { name: activeView.name }))) void mutate(async () => { await notesApi.deleteView(activeView.id, activeView.revision); setActiveView(null) }) }}><Trash2 />{t('Delete view')}</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={async () => { if (await confirmAction(t('Delete the saved view "{name}"? Notes are not affected.', { name: activeView.name }))) void mutate(async () => { await notesApi.deleteView(activeView.id, activeView.revision); setActiveView(null) }) }}><Trash2 />{t('Delete view')}</DropdownMenu.Item>
           </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
           : filtered && <Button size="icon" variant="ghost" title={t('Save as view')} aria-label={t('Save as view')} disabled={busy} onClick={() => setViewDialog('new')}><BookmarkPlus /></Button>}
           {activeView ? null : selectedFolder ? <DropdownMenu.Root><DropdownMenu.Trigger asChild><Button size="icon" variant="ghost" aria-label={t('Folder actions')} title={t('Folder actions')}><MoreHorizontal /></Button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content className="action-menu" align="end">
             <DropdownMenu.Item onSelect={() => setFolderDialog(selectedFolder)}><Pencil />{t('Edit folder')}</DropdownMenu.Item>
-            <DropdownMenu.Item onSelect={() => { if (window.confirm(t('Delete this empty folder? Documents and subfolders must be moved first.'))) void mutate(async () => { await notesApi.deleteFolder(selectedFolder.id, selectedFolder.revision); selectView('all') }) }}><Trash2 />{t('Delete empty folder')}</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={async () => { if (await confirmAction(t('Delete this empty folder? Documents and subfolders must be moved first.'))) void mutate(async () => { await notesApi.deleteFolder(selectedFolder.id, selectedFolder.revision); selectView('all') }) }}><Trash2 />{t('Delete empty folder')}</DropdownMenu.Item>
           </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root> : <Button size="icon" variant="ghost" title={t('Refresh notes')} aria-label={t('Refresh notes')} onClick={() => setRefresh(value => value + 1)}><RefreshCw /></Button>}
         </header>
         <label className="notes-search"><Search /><input aria-label={t('Search notes')} value={query} placeholder={t('Search notes')} maxLength={200} onChange={event => { setQuery(event.target.value); setOffset(0); setActiveView(null) }} /></label>
@@ -250,18 +258,18 @@ export function NotesPage() {
               <DropdownMenu.Root><DropdownMenu.Trigger asChild><Button size="sm" variant="outline" aria-label={t('Export note')} disabled={dirty || busy}><Download /><span>{t('Export')}</span><ChevronDown /></Button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content className="action-menu" align="end"><DropdownMenu.Item onSelect={() => exportNote('md')}><FileText />{t('Markdown file')}</DropdownMenu.Item><DropdownMenu.Item onSelect={() => exportNote('json')}><FileText />{t('JSON with metadata')}</DropdownMenu.Item></DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
               {document.sourceRecordingId && <Button asChild size="sm" className="notes-ask-ai"><Link to={`/ai?recording=${document.sourceRecordingId}`}><Sparkles /><span>{t('Ask AI')}</span></Link></Button>}
               <DropdownMenu.Root><DropdownMenu.Trigger asChild><IconButton label={t('Document actions')}><MoreHorizontal /></IconButton></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content className="action-menu" align="end">
-                <DropdownMenu.Item disabled={busy} onSelect={() => { if (canLeave()) void mutate(async () => applyDocument(await notesApi.get(document.id))) }}><RefreshCw />{t('Reload saved note')}</DropdownMenu.Item>
+                <DropdownMenu.Item disabled={busy} onSelect={async () => { if (await canLeave()) void mutate(async () => applyDocument(await notesApi.get(document.id))) }}><RefreshCw />{t('Reload saved note')}</DropdownMenu.Item>
                 <DropdownMenu.Item disabled={dirty || busy} onSelect={() => {
                   if (!navigator.clipboard) { setError(t('Clipboard unavailable. Export the Markdown file instead.')); return }
                   void navigator.clipboard.writeText(document.content).then(() => setNotice(t('Markdown copied'))).catch(() => setError(t('Clipboard unavailable. Export the Markdown file instead.')))
                 }}><Copy />{t('Copy Markdown')}</DropdownMenu.Item>
                 <DropdownMenu.Item disabled={dirty || busy} onSelect={() => setHistoryOpen(true)}><History />{t('Note history')}</DropdownMenu.Item>
                 {document.sourceRecordingId && <DropdownMenu.Item asChild><Link to={`/transcripts/${document.sourceRecordingId}`}><FileText />{t('Source transcript')}</Link></DropdownMenu.Item>}
-                {!document.deletedAt && <><DropdownMenu.Separator /><DropdownMenu.Item className="destructive" disabled={dirty || busy} onSelect={() => { if (window.confirm(t('Move this note to Trash for 30 days? Source recordings are kept.'))) void mutate(async () => applyDocument(await notesApi.trash(document.id, document.revision))) }}><Trash2 />{t('Move note to Trash')}</DropdownMenu.Item></>}
+                {!document.deletedAt && <><DropdownMenu.Separator /><DropdownMenu.Item className="destructive" disabled={dirty || busy} onSelect={async () => { if (await confirmAction(t('Move this note to Trash for 30 days? Source recordings are kept.'))) void mutate(async () => applyDocument(await notesApi.trash(document.id, document.revision))) }}><Trash2 />{t('Move note to Trash')}</DropdownMenu.Item></>}
               </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
             </div>
           </header>
-          {document.deletedAt ? <div className="notes-trash-banner"><span>{t('In Trash since {date}', { date: shortDate(document.deletedAt) })}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => void mutate(async () => { applyDocument(await notesApi.restore(document.id, document.revision)); setNotice(t('Note restored')) })}><RotateCcw />{t('Restore')}</Button><Button size="icon" variant="ghost" title={t('Delete permanently')} aria-label={t('Delete permanently')} disabled={busy} onClick={() => { if (window.confirm(t('Permanently delete this note and its saved versions? This cannot be undone. Source audio is not affected.'))) void mutate(async () => { await notesApi.purge(document.id, document.revision); setParams({}); setDocument(null) }) }}><Trash2 /></Button></div>
+          {document.deletedAt ? <div className="notes-trash-banner"><span>{t('In Trash since {date}', { date: shortDate(document.deletedAt) })}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => void mutate(async () => { applyDocument(await notesApi.restore(document.id, document.revision)); setNotice(t('Note restored')) })}><RotateCcw />{t('Restore')}</Button><Button size="icon" variant="ghost" title={t('Delete permanently')} aria-label={t('Delete permanently')} disabled={busy} onClick={async () => { if (await confirmAction(t('Permanently delete this note and its saved versions? This cannot be undone. Source audio is not affected.'))) void mutate(async () => { await notesApi.purge(document.id, document.revision); setParams({}); setDocument(null) }) }}><Trash2 /></Button></div>
             : <div className="notes-location"><Folder /><FolderSelect folders={folders} value={folderDraft} onChange={setFolderDraft} disabled={busy} />{document.sourceRecordingId && <Link to={`/transcripts/${document.sourceRecordingId}`}><FileText />{t('Source transcript')}</Link>}</div>}
           {!document.deletedAt && <NoteMetadata document={document} disabled={busy || dirty} onOpenDocument={selectDocument}
             onUpdate={data => void mutate(async () => applyDocument(await notesApi.update(document.id, { ...data, revision: document.revision })))} />}
@@ -330,6 +338,6 @@ function NoteHistory({ document, onClose, onRestored }: {document: NoteDocument;
     <div className="notes-history-list">{versions.map(version => <button type="button" disabled={busy} key={version.id} aria-pressed={selected?.id === version.id} onClick={async () => { setBusy(true); try { setSelected(await notesApi.version(document.id, version.id)) } catch (error) { setError(errorMessage(error)) } finally { setBusy(false) } }}><span>{t('Revision {revision}', { revision: version.revision })}</span><time>{formatDate(version.createdAt)}</time></button>)}</div>
     {more && <Button variant="ghost" disabled={busy} onClick={async () => { setBusy(true); try { const rows = await notesApi.versions(document.id, versions.length); setVersions(current => [...current, ...rows]); setMore(rows.length === 30) } catch (error) { setError(errorMessage(error)) } finally { setBusy(false) } }}><ChevronDown />{t('Load older versions')}</Button>}
     {selected && <><h3 className="notes-history-title">{selected.title}</h3><pre className="notes-history-content">{selected.content}</pre></>}
-    <footer><Button variant="outline" onClick={onClose} disabled={busy}><X />{t('Close')}</Button><Button disabled={busy || !selected || selected.revision === document.revision} onClick={async () => { if (!selected || !window.confirm(t('Restore this content as a new revision? Current history will be kept.'))) return; setBusy(true); try { onRestored(await notesApi.restoreVersion(document.id, selected.id, document.revision)) } catch (error) { setError(errorMessage(error)) } finally { setBusy(false) } }}><RotateCcw />{t('Restore version')}</Button></footer>
+    <footer><Button variant="outline" onClick={onClose} disabled={busy}><X />{t('Close')}</Button><Button disabled={busy || !selected || selected.revision === document.revision} onClick={async () => { if (!selected || !await confirmAction(t('Restore this content as a new revision? Current history will be kept.'))) return; setBusy(true); try { onRestored(await notesApi.restoreVersion(document.id, selected.id, document.revision)) } catch (error) { setError(errorMessage(error)) } finally { setBusy(false) } }}><RotateCcw />{t('Restore version')}</Button></footer>
   </NoteDialog>
 }

@@ -13,6 +13,7 @@ bun test
 bun run typecheck
 bun run --cwd web lint
 bun run build
+bun run check:confirmations # needs Google Chrome
 ```
 
 For native changes, also build the affected platform. Android changes require `bun run check:android` after building the APK. UI changes need narrow/mobile and desktop checks, keyboard navigation, both themes, and reduced-motion support. CI checks source behavior; it does not establish Bluetooth hardware compatibility.

@@ -89,8 +89,8 @@
 .plaud-authorizations .device-section-heading h2 { font-size: 14px; font-weight: 600; flex: 1; }
 .plaud-authorizations .device-muted { font-size: 12px; }
 .plaud-feedback, .plaud-import-progress { display: flex; align-items: center; gap: 10px; font-size: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; margin-bottom: 16px; }
-.plaud-feedback > span, .plaud-import-progress > span { flex: 1; overflow-wrap: anywhere; }
-.plaud-feedback > svg, .plaud-import-progress > svg { width: 16px; height: 16px; flex-shrink: 0; }
+.plaud-feedback > span { flex: 1; overflow-wrap: anywhere; }
+.plaud-feedback > svg { width: 16px; height: 16px; flex-shrink: 0; }
 .plaud-feedback.is-error { color: var(--destructive); }
 .plaud-import-progress { margin-top: 14px; }
 .plaud-muted { color: var(--muted-foreground); font-size: 12px; }
@@ -145,3 +145,9 @@
   .plaud-authorizations .device-recording-row { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .plaud-switch > span { transition: none !important; } }
+
+@media (max-width: 480px) {
+  .plaud-workspace .plaud-import-progress { flex-wrap: wrap; }
+  .plaud-workspace .plaud-import-progress > .plaud-live-progress { flex-basis: 100%; }
+  .plaud-workspace .plaud-import-progress > button { margin-left: auto; }
+}

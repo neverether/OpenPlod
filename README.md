@@ -135,9 +135,25 @@ token, signed authorization, RSA key pair) with permissions `0600`:
 %APPDATA%/com.openplod.vault/plaud-device.json                       # Windows
 ```
 
-Getting this identity is not yet an in-app flow; the verified test used the owner's existing
-authorization. No identity, vendor secret, or SDK is distributed here. **Do not reset or rebind a
-device** to work around authorization errors.
+Plaud issues this identity, so authorizing contacts Plaud once. It sends your sign-in and the
+recorder's serial number, never audio. Listing and importing recordings afterwards stay local.
+
+1. Wake the recorder near your computer and disconnect other Bluetooth clients.
+2. In the desktop app, choose **Personal Plaud account**, then **Connect my Plaud**.
+3. Sign in on Plaud's page with the account already linked to the recorder.
+
+OpenPlod saves the recorder keys, closes the private window without keeping your login, and checks
+the connection. If only Bluetooth failed, use **Verify Bluetooth access**; you do not need to sign in
+again. **Remove authorization** deletes the keys from this computer and keeps all recordings.
+
+In a browser, paste the `pld_ut` cookie instead. Plaud developers can choose **Plaud Partner
+account**. API clients must send `accountType: "personal"` for a personal account.
+
+Its contributor reports that it works on an Apple Silicon Mac with a Note Pro. Sign-in on Windows and
+Linux, and signing in with Apple, are untested. Windows needs WebView2 101.0.1210.39 or newer; older versions may keep the
+login cookie.
+
+**Do not reset or rebind a device** to work around authorization errors.
 
 ## Android Companion
 

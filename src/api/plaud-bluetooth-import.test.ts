@@ -55,7 +55,7 @@ function connectRecorder(stored: Buffer, options: Partial<RecorderSetup> = {}) {
 async function importRecording() {
   const started = await (await app.request('/device-import', { method: 'POST', body: JSON.stringify({ sessionId: start, confirm: true }) })).json() as { data: { id: string } };
   for (;;) {
-    const { data } = await (await app.request(`/device-import/${started.data.id}`)).json() as { data: { state: string; error?: string; result?: { added: boolean } } };
+    const { data } = await (await app.request(`/device-import/${started.data.id}`)).json() as { data: { state: string; error?: string; progress?: { resumedBytes: number }; result?: { added: boolean } } };
     if (data.state !== 'running') return data;
     await Bun.sleep(10);
   }
@@ -71,7 +71,9 @@ describe.skipIf(!Bun.which('ffmpeg') || process.platform === 'win32')('importing
     const { audio, stored } = recordAudio();
     connectRecorder(stored, { disconnectAfter: 40_000 });
 
-    expect(await importRecording()).toMatchObject({ state: 'complete', result: { added: true } });
+    const job = await importRecording();
+    expect(job).toMatchObject({ state: 'complete', result: { added: true }, progress: { stage: 'complete', receivedBytes: stored.length, totalBytes: stored.length } });
+    expect(job.progress!.resumedBytes).toBeGreaterThan(0);
     const [recording] = await saved();
     expect(recording).toMatchObject({ recordedAt: new Date(start * 1000).toISOString(), durationSeconds: 6 });
     const originals = join(dirname(recording!.filePath), 'originals', recording!.id);

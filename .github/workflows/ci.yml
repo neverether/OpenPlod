@@ -54,6 +54,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri/plaud-bridge
+      - name: Unit tests
+        run: cargo test --manifest-path src-tauri/plaud-bridge/Cargo.toml
       - name: Build
         run: cargo build --release --manifest-path src-tauri/plaud-bridge/Cargo.toml
       - name: Lint
@@ -99,3 +101,6 @@ jobs:
       - run: bun run build
       - run: bun run build:sidecar
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Check that the macOS sign-in helper refuses unsafe requests (no network)
+        if: runner.os == 'macOS'
+        run: bun run scripts/check-plaud-http.ts src-tauri/binaries/plaud-http-aarch64-apple-darwin
